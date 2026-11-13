@@ -50,7 +50,9 @@ model Company {
   email     String?
   country   String   @default("Rwanda")
   currency  String   @default("RWF")
-  // Code staff type (or open as an invite link) to join this company
+  /// Preferred language chosen during onboarding: en, fr or zh
+  language  String   @default("en")
+  // Internal unique code (joining by code was removed; administrators add people in Team members)
   joinCode  String   @unique
   active    Boolean  @default(true)
   createdAt DateTime @default(now())

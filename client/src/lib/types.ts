@@ -12,8 +12,8 @@ export interface Company {
   country: string
   currency: string
   createdAt: string
-  /** Only sent to administrators */
-  joinCode?: string
+  /** Preferred language chosen during onboarding: en, fr or zh */
+  language?: string
   _count?: { users: number; projects: number; vouchers: number }
 }
 

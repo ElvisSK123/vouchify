@@ -246,8 +246,8 @@ export function WorkspaceVisual() {
         </div>
         <div className="flex items-center gap-2 rounded-lg border border-[#e4e7e2] bg-[#fafbf9] px-3 py-1.5 text-xs">
           <KeyRound className="size-3.5 text-slate-500" />
-          <span className="text-slate-500">Join code</span>
-          <span className="font-mono font-semibold tracking-widest">K7PQ-M2XD</span>
+          <span className="text-slate-500">Access</span>
+          <span className="font-semibold">Added by admins</span>
         </div>
       </div>
       <div className="grid sm:grid-cols-2">

@@ -409,7 +409,7 @@ function BeforeAfter() {
 
 const TEAM_POINTS = [
   ['Private company workspaces', 'Each company sees only its own users, projects and vouchers.'],
-  ['Invite staff with a join code', 'Share your company code or invite link. Staff create their own account.'],
+  ['Add your team in seconds', 'Administrators add colleagues with their email and role. No codes to share.'],
   ['Team-based access', 'Administrators, accountants, approvers and viewers each see what their role allows.'],
   ['Centralized voucher management', 'Draft, submit, approve and pay vouchers in one place.'],
   ['Multilingual spreadsheets', 'Reads files in English, French and Chinese. Vouchers are produced in English.'],
@@ -448,8 +448,8 @@ const FAQ: [string, string][] = [
   ['What happens if debits and credits do not balance?', 'The voucher is marked Unbalanced or Needs Review and the exact difference is shown, so you can see the problem before you download anything. Fix the file and upload it again.'],
   ['Can I correct an incorrectly mapped column?', 'Yes. Open Column matching, choose what each column means, and Vouchify reads the file again with your choices.'],
   ['Can I download all vouchers at once?', 'Yes. Download a single PDF, or every voucher as separate PDFs in one ZIP. Files are numbered so they stay in order.'],
-  ['How does my company invite staff?', "An administrator shares the company join code or invite link in Settings → Company. Staff create their own account and join your workspace. Administrators decide each person's role."],
-  ["Who can access my company's information?", 'Only people who have joined your company. Each company works in its own workspace, and roles decide who can create, approve or only view vouchers.'],
+  ['How does my company add staff?', "An administrator adds each colleague in Team members with their name, work email, role and a temporary password. Only your administrators decide who gets access and what each person can do."],
+  ["Who can access my company's information?", 'Only people your administrators have added. Each company works in its own workspace, and roles decide who can create, approve or only view vouchers.'],
 ]
 
 function Faq() {

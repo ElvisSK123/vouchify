@@ -63,7 +63,7 @@ export default function UsersPage() {
       <PageHeader
         crumbs={[{ label: 'Dashboard', to: '/' }, { label: 'Team members' }]}
         title="Team members"
-        description="People in your company. Invite staff with the join code in Settings → Company. The first members to join become administrators; later members join as Viewers (read-only) until you change their role here."
+        description="People in your company. Add colleagues with Add user: you choose their role and a temporary password, and give them their sign-in details."
         actions={<Button onClick={() => setDraft({ name: '', email: '', role: 'ACCOUNTANT', password: '', active: true })}><UserPlus /> Add user</Button>}
       />
       <Card className="gap-0 py-0">

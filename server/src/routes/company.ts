@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../lib/http.js';
 import { cid, requireRole } from '../middleware/auth.js';
-import { companyPublic, newJoinCode } from '../services/companyService.js';
+import { companyPublic } from '../services/companyService.js';
 import { companyFields } from './auth.js';
 import { z } from 'zod';
 import { audit } from '../lib/platform.js';
@@ -10,12 +10,11 @@ import { checkPassword, deleteCompany, notRemoved } from '../services/accountRem
 
 const router = Router();
 
-/** The signed-in user's company. Administrators also get the join code to invite staff. */
+/** The signed-in user's company. */
 router.get('/', async (req, res) => {
-  const admin = req.user!.role === 'ADMIN';
   const company = await prisma.company.findUniqueOrThrow({
     where: { id: cid(req) },
-    select: { ...companyPublic, joinCode: admin, _count: { select: { users: { where: notRemoved }, projects: true, vouchers: true } } },
+    select: { ...companyPublic, _count: { select: { users: { where: notRemoved }, projects: true, vouchers: true } } },
   });
   res.json(company);
 });
@@ -26,12 +25,7 @@ router.patch('/', requireRole('ADMIN'), async (req, res) => {
     const other = await prisma.company.findUnique({ where: { tin: data.tin } });
     if (other && other.id !== cid(req)) throw new HttpError(409, 'Another company is already registered with this TIN');
   }
-  res.json(await prisma.company.update({ where: { id: cid(req) }, data, select: { ...companyPublic, joinCode: true } }));
-});
-
-/** Makes the old join code stop working, e.g. after it was shared with the wrong person. */
-router.post('/join-code', requireRole('ADMIN'), async (req, res) => {
-  res.json(await prisma.company.update({ where: { id: cid(req) }, data: { joinCode: newJoinCode() }, select: { joinCode: true } }));
+  res.json(await prisma.company.update({ where: { id: cid(req) }, data, select: companyPublic }));
 });
 
 /** Permanently deletes the company with all its users, vouchers, files, projects and accounts. */

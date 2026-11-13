@@ -8,20 +8,22 @@ import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../lib/http.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
 import { env } from '../lib/env.js';
-import { companyPublic, newJoinCode, normalizeJoinCode, publicUser } from '../services/companyService.js';
+import { companyPublic, newJoinCode, publicUser } from '../services/companyService.js';
 import { checkPassword, notRemoved, removeUser } from '../services/accountRemoval.js';
 import { sendMail } from '../services/mail.js';
-import { notifyMemberJoined } from '../services/notifications.js';
 import { audit, isFounderEmail, track } from '../lib/platform.js';
 
 const router = Router();
 
 const opt = z.string().trim().max(200).optional().nullable().transform((v) => v || null);
 const account = {
-  name: z.string().trim().min(2),
-  email: z.string().trim().toLowerCase().email(),
+  name: z.string().trim().min(2, 'Enter your full name').max(120),
+  email: z.string().trim().toLowerCase().email('Enter a valid email address'),
   password: z.string().min(8, 'Password must be at least 8 characters'),
 };
+/** Interface languages a company can choose (English, French, Chinese). */
+export const LANGUAGES = ['en', 'fr', 'zh'] as const;
+/** Company fields as edited in Settings (existing companies may have older TIN formats). */
 export const companyFields = z.object({
   name: z.string().trim().min(2, 'Enter the company name').max(150),
   tin: z.string().trim().max(30).optional().nullable().transform((v) => (v ? v.replace(/\s+/g, '') : null)),
@@ -30,22 +32,26 @@ export const companyFields = z.object({
   email: z.union([z.string().trim().toLowerCase().email(), z.literal('')]).optional().nullable().transform((v) => v || null),
   country: z.string().trim().min(2).max(60).default('Rwanda'),
   currency: z.string().trim().toUpperCase().min(3).max(5).default('RWF'),
+  language: z.enum(LANGUAGES).default('en'),
 });
 
-const registerSchema = z.discriminatedUnion('mode', [
-  z.object({ mode: z.literal('company'), ...account, company: companyFields }),
-  z.object({ mode: z.literal('join'), ...account, joinCode: z.string().trim().min(4) }),
-]);
+/** Currencies offered when a company is set up. */
+export const ONBOARDING_CURRENCIES = ['RWF', 'USD', 'EUR', 'CNY', 'KES'] as const;
+/**
+ * Company details from the onboarding wizard: stricter than Settings.
+ * The RRA TIN is required and must be 9 digits; the address is required.
+ */
+const onboardingCompany = companyFields.extend({
+  tin: z.string().trim().transform((v) => v.replace(/\s+/g, '')).pipe(z.string().regex(/^\d{9}$/, 'The RRA TIN must be 9 digits')),
+  address: z.string().trim().min(3, 'Enter the company address').max(200),
+  currency: z.enum(ONBOARDING_CURRENCIES),
+});
 
-async function companyByCode(code: string) {
-  const c = await prisma.company.findUnique({ where: { joinCode: normalizeJoinCode(code) } });
-  if (!c || !c.active) throw new HttpError(404, 'No company uses this join code. Check it with your administrator.');
-  return c;
-}
+const registerSchema = z.object({ ...account, company: onboardingCompany });
 
 async function session(userId: string) {
   const found = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { ...publicUser, company: { select: companyPublic } } });
-  // isFounder only decides whether the app shows the founder workspace link; the server checks again on every founder request
+  // isFounder lets the separate admin site accept this session; the server checks again on every founder request
   const user = { ...found, isFounder: isFounderEmail(found.email) };
   return { token: signToken(user), user };
 }
@@ -54,50 +60,27 @@ router.get('/status', async (_req, res) => {
   res.json({ companies: await prisma.company.count() });
 });
 
-/** Lets the sign-up form show which company a join code belongs to before the account is created. */
-router.get('/join/:code', async (req, res) => {
-  const c = await companyByCode(String(req.params.code));
-  const admins = await prisma.user.count({ where: { companyId: c.id, role: 'ADMIN' } });
-  res.json({ companyName: c.name, adminSlotsLeft: Math.max(0, env.adminSignupLimit - admins) });
-});
-
 /**
- * Sign-up. "company" registers a new company and makes this person its administrator.
- * "join" adds the person to an existing company: while it has fewer than ADMIN_SIGNUP_LIMIT
- * administrators the newcomer becomes one, after that they start as a Viewer.
+ * Sign-up registers a new company and makes this person its administrator.
+ * Other people do not sign up into an existing company: its administrators add them in Team members.
  */
-type NewAccount = { name: string; email: string; passwordHash: string } & ({ mode: 'company'; company: z.infer<typeof companyFields> } | { mode: 'join'; joinCode: string });
+type NewAccount = { name: string; email: string; passwordHash: string; company: z.infer<typeof onboardingCompany> };
 
-/** Creates the person, either with a new company (they become its administrator) or inside an existing one. */
 async function createAccount(a: NewAccount) {
+  // The email and TIN are unique in the database too, so a double submit or a refresh cannot create a second company
   if (await prisma.user.findUnique({ where: { email: a.email } })) {
     throw new HttpError(409, 'An account with this email already exists. Sign in instead.');
   }
-  const person = { name: a.name, email: a.email, passwordHash: a.passwordHash };
-  if (a.mode === 'company') {
-    if (a.company.tin && (await prisma.company.findUnique({ where: { tin: a.company.tin } }))) {
-      throw new HttpError(409, 'A company with this TIN is already registered. Ask its administrator for the join code.');
-    }
-    const created = await prisma.company.create({
-      data: { ...a.company, joinCode: newJoinCode(), users: { create: { ...person, role: 'ADMIN' } } },
-      include: { users: { select: { id: true } } },
-    });
-    track('sign_up', { id: created.users[0].id, companyId: created.id });
-    await audit({ action: 'company.registered', actor: { id: created.users[0].id, name: a.name }, company: created, details: `${a.email} created the company` });
-    return created.users[0].id;
+  if (await prisma.company.findUnique({ where: { tin: a.company.tin } })) {
+    throw new HttpError(409, 'A company with this TIN is already registered on Vouchify. Ask its administrator to add you in Team members.');
   }
-  const company = await companyByCode(a.joinCode);
-  const created = await prisma.$transaction(
-    async (tx) => {
-      const admins = await tx.user.count({ where: { companyId: company.id, role: 'ADMIN' } });
-      return tx.user.create({ data: { ...person, companyId: company.id, role: admins < env.adminSignupLimit ? 'ADMIN' : 'VIEWER' } });
-    },
-    { isolationLevel: 'Serializable' },
-  );
-  await notifyMemberJoined(company.id, created).catch((e) => console.error('notify failed', e));
-  track('sign_up', { id: created.id, companyId: company.id });
-  await audit({ action: 'user.registered', actor: created, company, target: created, details: `${created.email} joined as ${created.role}` });
-  return created.id;
+  const created = await prisma.company.create({
+    data: { ...a.company, joinCode: newJoinCode(), users: { create: { name: a.name, email: a.email, passwordHash: a.passwordHash, role: 'ADMIN' } } },
+    include: { users: { select: { id: true } } },
+  });
+  track('sign_up', { id: created.users[0].id, companyId: created.id });
+  await audit({ action: 'company.registered', actor: { id: created.users[0].id, name: a.name }, company: created, details: `${a.email} created the company` });
+  return created.users[0].id;
 }
 
 router.post('/register', async (req, res) => {
@@ -120,9 +103,8 @@ const googleSchema = z.object({
   credential: z.string().min(20).optional(),
   /** Access token from the Google popup behind Vouchify's own "Continue with Google" button */
   accessToken: z.string().min(20).optional(),
-  mode: z.enum(['company', 'join']).optional(),
-  company: companyFields.optional(),
-  joinCode: z.string().trim().min(4).optional(),
+  /** Company details from the onboarding wizard, sent once a new Google user finishes it */
+  company: onboardingCompany.optional(),
 }).refine((b) => b.credential || b.accessToken, { message: 'Missing Google sign-in token' });
 
 /** Asks Google who signed in, and checks the sign-in was made for THIS app (not another site's token). */
@@ -140,7 +122,8 @@ async function googleIdentity(b: { credential?: string; accessToken?: string }):
 
 /**
  * Sign in with Google. Known email: signed in.
- * Unknown email: { needsSignup } so the page asks to create a company or join one, then calls again with that choice.
+ * Unknown email: { needsSignup } and nothing is created, so the app opens the company onboarding wizard
+ * and calls again with the company when it is finished.
  */
 router.post('/google', async (req, res) => {
   if (!env.googleClientId) throw new HttpError(501, 'Google sign-in is not set up on this server yet');
@@ -161,13 +144,11 @@ router.post('/google', async (req, res) => {
     track('sign_in', { id: existing.id, companyId: existing.companyId });
     return res.json(await session(existing.id));
   }
-  if (!body.mode) return res.json({ needsSignup: true, name, email });
+  if (!body.company) return res.json({ needsSignup: true, name, email });
 
   // Google accounts get an unusable random password; "Forgot password" can set a real one later
   const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
-  const id = body.mode === 'company'
-    ? await createAccount({ mode: 'company', name, email, passwordHash, company: companyFields.parse(body.company ?? {}) })
-    : await createAccount({ mode: 'join', name, email, passwordHash, joinCode: z.string().trim().min(4).parse(body.joinCode) });
+  const id = await createAccount({ name, email, passwordHash, company: body.company });
   res.status(201).json(await session(id));
 });
 

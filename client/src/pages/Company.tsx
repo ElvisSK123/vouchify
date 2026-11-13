@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, Link2, Loader2, RefreshCw, Save } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Loader2, Save, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
@@ -10,24 +11,15 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { NativeSelect, PageHeader } from '@/components/common'
 import { CURRENCIES } from '@/lib/currencies'
 
-type Form = { name: string; tin: string; address: string; phone: string; email: string; country: string; currency: string }
+type Form = { name: string; tin: string; address: string; phone: string; email: string; country: string; currency: string; language: string }
 const toForm = (c: Company): Form => ({
   name: c.name, tin: c.tin ?? '', address: c.address ?? '', phone: c.phone ?? '', email: c.email ?? '', country: c.country, currency: c.currency,
+  language: c.language ?? 'en',
 })
-const pretty = (code: string) => code.replace(/(.{4})(?=.)/g, '$1-')
-
-async function copy(text: string, what: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    toast.success(`${what} copied`)
-  } catch {
-    toast.error('Could not copy. Select the text and copy it yourself.')
-  }
-}
+const LANGUAGES = [{ value: 'en', label: 'English' }, { value: 'fr', label: 'Français (French)' }, { value: 'zh', label: '中文 (Chinese)' }]
 
 export default function CompanyPage({ embedded = false }: { embedded?: boolean }) {
   const { user, refresh } = useAuth()
@@ -35,7 +27,6 @@ export default function CompanyPage({ embedded = false }: { embedded?: boolean }
   const qc = useQueryClient()
   const company = useQuery({ queryKey: ['company'], queryFn: () => api<Company>('/company') })
   const [form, setForm] = useState<Form | null>(null)
-  const [confirmNew, setConfirmNew] = useState(false)
 
   useEffect(() => {
     if (company.data) setForm(toForm(company.data))
@@ -51,19 +42,7 @@ export default function CompanyPage({ embedded = false }: { embedded?: boolean }
     onError: (e: Error) => toast.error(e.message),
   })
 
-  const newCode = useMutation({
-    mutationFn: () => api<{ joinCode: string }>('/company/join-code', { method: 'POST' }),
-    onSuccess: () => {
-      toast.success('New join code created. The old code and link no longer work.')
-      setConfirmNew(false)
-      qc.invalidateQueries({ queryKey: ['company'] })
-    },
-    onError: (e: Error) => toast.error(e.message),
-  })
-
   const set = (k: keyof Form, v: string) => setForm((f) => (f ? { ...f, [k]: v } : f))
-  const code = company.data?.joinCode
-  const link = code ? `${window.location.origin}/login?code=${code}` : ''
 
   if (company.isLoading || !form) {
     return (
@@ -117,7 +96,7 @@ export default function CompanyPage({ embedded = false }: { embedded?: boolean }
                   <Label htmlFor="address">Address</Label>
                   <Input id="address" value={form.address} onChange={(e) => set('address', e.target.value)} />
                 </div>
-                <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
+                <div className="grid gap-4 sm:grid-cols-[1fr_8rem_11rem]">
                   <div className="grid gap-2">
                     <Label htmlFor="country">Country</Label>
                     <Input id="country" value={form.country} onChange={(e) => set('country', e.target.value)} required />
@@ -127,6 +106,12 @@ export default function CompanyPage({ embedded = false }: { embedded?: boolean }
                     <NativeSelect id="currency" value={form.currency} onChange={(e) => set('currency', e.target.value)} disabled={!admin}>
                       {!CURRENCIES.some((c) => c.code === form.currency) && <option value={form.currency}>{form.currency}</option>}
                       {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
+                    </NativeSelect>
+                  </div>
+                  <div className="grid gap-2">
+                    <Label htmlFor="language">Language</Label>
+                    <NativeSelect id="language" value={form.language} onChange={(e) => set('language', e.target.value)} disabled={!admin}>
+                      {LANGUAGES.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
                     </NativeSelect>
                   </div>
                 </div>
@@ -145,34 +130,14 @@ export default function CompanyPage({ embedded = false }: { embedded?: boolean }
         </Card>
 
         <div className="grid content-start gap-6">
-          {admin && code && (
+          {admin && (
             <Card>
               <CardHeader>
-                <CardTitle>Invite your team</CardTitle>
-                <CardDescription>
-                  Send this link, or the join code, to staff. They create their own account and are added to this company.
-                </CardDescription>
+                <CardTitle>Your team</CardTitle>
+                <CardDescription>Add colleagues yourself: enter their name, email and role, and give them the temporary password you set.</CardDescription>
               </CardHeader>
-              <CardContent className="grid gap-4">
-                <div className="grid gap-2">
-                  <Label>Join code</Label>
-                  <div className="flex gap-2">
-                    <div className="flex-1 rounded-md border bg-muted px-3 py-2 text-center font-mono text-lg tracking-widest">{pretty(code)}</div>
-                    <Button variant="outline" size="icon" onClick={() => copy(code, 'Join code')} aria-label="Copy join code">
-                      <Copy />
-                    </Button>
-                  </div>
-                </div>
-                <div className="grid gap-2">
-                  <Label>Invite link</Label>
-                  <div className="truncate rounded-md border px-3 py-2 text-xs text-muted-foreground" title={link}>{link}</div>
-                  <Button variant="outline" onClick={() => copy(link, 'Invite link')}>
-                    <Link2 /> Copy invite link
-                  </Button>
-                </div>
-                <Button variant="ghost" className="justify-start text-muted-foreground" onClick={() => setConfirmNew(true)}>
-                  <RefreshCw /> Make a new code
-                </Button>
+              <CardContent>
+                <Button asChild variant="outline" className="w-full"><Link to="/users"><UserPlus /> Add team members</Link></Button>
               </CardContent>
             </Card>
           )}
@@ -197,22 +162,6 @@ export default function CompanyPage({ embedded = false }: { embedded?: boolean }
         </div>
       </div>
 
-      <Dialog open={confirmNew} onOpenChange={setConfirmNew}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Make a new join code?</DialogTitle>
-            <DialogDescription>
-              The current code and invite link stop working straight away. People who already joined keep their accounts.
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setConfirmNew(false)}>Cancel</Button>
-            <Button onClick={() => newCode.mutate()} disabled={newCode.isPending}>
-              {newCode.isPending && <Loader2 className="animate-spin" />} Make new code
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </>
   )
 }

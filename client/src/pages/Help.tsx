@@ -10,7 +10,7 @@ const guides = [
   { icon: FileSpreadsheet, title: 'Turn an Excel file into vouchers', to: '/excel-to-voucher', steps: ['Drop an .xlsx, .xls or .csv file on Excel to Voucher.', 'Check the column matching if Vouchify asks for it.', 'Review vouchers marked “Needs review” or “Unbalanced”.', 'Save them to Vouchers, or download PDFs or a ZIP.'] },
   { icon: ReceiptText, title: 'Create a voucher by hand', to: '/vouchers/new', steps: ['Click New voucher.', 'Choose the project, payee, payment mode and amount.', 'Add the debit and credit lines until the voucher balances.', 'Save as draft, then Submit for approval.'] },
   { icon: FolderKanban, title: 'Organise by project', to: '/projects', steps: ['Create a project with its code and cash account.', 'Every voucher belongs to one project.', 'Open a project to see its totals and all its vouchers.', 'Archive finished projects; their vouchers stay.'] },
-  { icon: Users, title: 'Invite your team', to: '/settings?tab=company', steps: ['An administrator copies the join link in Settings → Company.', 'Colleagues sign up with it; after the first administrators, they join as Viewers.', 'The administrator gives each one a role in Team members.', 'Remove people who leave from Team members.'] },
+  { icon: Users, title: 'Add your team', to: '/users', steps: ['An administrator opens Team members and clicks Add user.', 'Enter the colleague’s name, work email, role and a temporary password.', 'Give them the email and temporary password; they can change the password after signing in.', 'Remove people who leave from Team members.'] },
 ]
 
 const flow: { status: VoucherStatus; text: string }[] = [

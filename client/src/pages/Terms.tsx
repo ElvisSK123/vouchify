@@ -36,7 +36,7 @@ const SECTIONS: LegalSection[] = [
     title: 'Accounts and company workspaces',
     body: (
       <ul>
-        <li>Each company has its own workspace. Its administrators decide who joins and what role each person has.</li>
+        <li>Each company has its own workspace. Its administrators decide who has access and what role each person has.</li>
         <li>Give accurate information and keep your password private. You are responsible for activity under your account.</li>
         <li>Tell us straight away if you think someone has used your account without permission.</li>
       </ul>
