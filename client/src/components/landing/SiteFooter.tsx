@@ -37,7 +37,6 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
       { label: 'About us', to: '/about' },
       { label: 'Create an account', to: '/login?mode=signup' },
       { label: 'Sign in', to: '/login' },
-      { label: 'Delete account', to: '/settings' },
     ],
   },
 ]
