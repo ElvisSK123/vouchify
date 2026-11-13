@@ -15,7 +15,7 @@ export const CONTACT = {
  */
 export const SOCIAL: { label: string; url: string; Icon: typeof XLogo }[] = [
   { label: 'Vouchify on X', url: '', Icon: XLogo },
-  { label: 'Vouchify on Instagram', url: '', Icon: InstagramLogo },
+  { label: 'Vouchify on Instagram', url: 'https://www.instagram.com/vouchify.rw/', Icon: InstagramLogo },
   { label: 'Vouchify on LinkedIn', url: '', Icon: LinkedInLogo },
 ]
 
