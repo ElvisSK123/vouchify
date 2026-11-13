@@ -26,3 +26,7 @@ uploads/
 Thumbs.db
 *.log
 server/_dump.mts
+
+# Research notes and reports (kept local)
+research_notes/
+reports/

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AnimatePresence, MotionConfig, motion, useInView, useReducedMotion } from 'framer-motion'
-import { ArrowRight, ArrowUp, Check, ChevronDown, Menu, Minus, Play, ReceiptText, RotateCcw, X } from 'lucide-react'
+import { ArrowRight, ArrowUp, Check, ChevronDown, Menu, Minus, Play, ReceiptText, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import LaptopDashboard from '@/components/LaptopDashboard'
 import HeroDemo, { STAGES, useDemoLoop } from '@/components/landing/HeroDemo'
@@ -168,56 +168,32 @@ function Hero() {
 
   return (
     <section className="relative overflow-hidden">
-      <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 pt-14 pb-20 sm:px-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.25fr)] lg:gap-10 lg:pt-20 lg:pb-28">
-        <div>
-          <motion.h1
-            className="text-[2.6rem] leading-[1.04] font-semibold tracking-[-0.035em] text-white sm:text-6xl lg:text-[4.1rem]"
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, ease }}
+      {/* Stacked and centred: buttons on top, the laptop across the full width, then the headline and description */}
+      <div className="mx-auto flex max-w-6xl flex-col items-center px-4 pt-10 pb-20 text-center sm:px-6 lg:pt-14 lg:pb-28">
+        <motion.div
+          className="flex flex-col items-center gap-3 sm:flex-row sm:flex-wrap sm:justify-center"
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, ease }}
+        >
+          <PrimaryCta to="/login?mode=signup">Get Started Free</PrimaryCta>
+          <button
+            onClick={watch}
+            className="inline-flex h-12 shrink-0 items-center justify-center gap-2.5 rounded-full px-5 whitespace-nowrap text-[15px] font-medium text-white transition-colors hover:bg-white/10 focus-visible:ring-4 focus-visible:ring-white/30 focus-visible:outline-none"
           >
-            From spreadsheet to vouchers. <span className="text-sky-200">Effortlessly.</span>
-          </motion.h1>
-          <motion.p
-            className="mt-6 max-w-[34rem] text-[17px] leading-relaxed text-white/80 sm:text-lg"
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.1, ease }}
-          >
-            Upload your Excel or CSV file. Vouchify organizes transactions, checks balances, flags errors, and generates professional payment vouchers in seconds.
-          </motion.p>
-          <motion.div
-            className="mt-9 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center"
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, delay: 0.2, ease }}
-          >
-            <PrimaryCta to="/login?mode=signup">Get Started Free</PrimaryCta>
-            <button
-              onClick={watch}
-              className="inline-flex h-12 shrink-0 items-center justify-center gap-2.5 rounded-full px-5 whitespace-nowrap text-[15px] font-medium text-white transition-colors hover:bg-white/10 focus-visible:ring-4 focus-visible:ring-white/30 focus-visible:outline-none"
-            >
-              <span className="flex size-7 items-center justify-center rounded-full bg-white text-[#184f90]"><Play className="size-3 fill-current" /></span>
-              Watch How It Works
-            </button>
-          </motion.div>
-          <motion.p
-            className="mt-8 text-[13px] text-white/70"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.8, delay: 0.35 }}
-          >
-            Excel · CSV · ERP exports · Any currency
-          </motion.p>
-        </div>
+            <span className="flex size-7 items-center justify-center rounded-full bg-white text-[#184f90]"><Play className="size-3 fill-current" /></span>
+            Watch How It Works
+          </button>
+        </motion.div>
 
         <motion.div
           ref={stageRef}
+          className="mt-10 w-full"
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 1, delay: 0.15, ease }}
+          transition={{ duration: 1, delay: 0.1, ease }}
         >
-          <LaptopDashboard label={`Vouchify demonstration: ${STAGES[stage]} stage. A spreadsheet of sample transactions becomes 12 payment vouchers, one flagged for review.`}>
+          <LaptopDashboard className="max-w-4xl" label={`Vouchify demonstration: ${STAGES[stage]} stage. A spreadsheet of sample transactions becomes 12 payment vouchers, one flagged for review.`}>
             <HeroDemo stage={stage} run={run} />
           </LaptopDashboard>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-3">
@@ -229,14 +205,25 @@ function Hero() {
                 </li>
               ))}
             </ol>
-            {!reduced && (
-              <button onClick={replay} className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] text-white/75 transition-colors hover:bg-white/10 hover:text-white">
-                <RotateCcw className="size-3.5" /> Replay
-              </button>
-            )}
           </div>
-          <p className="mt-2 text-center text-[11px] text-white/70">Illustration with sample data</p>
         </motion.div>
+
+        <motion.h1
+          className="mt-14 max-w-4xl text-[2.6rem] leading-[1.04] font-semibold tracking-[-0.035em] text-white sm:text-6xl lg:text-[4.1rem]"
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, delay: 0.2, ease }}
+        >
+          From spreadsheet to vouchers. <span className="text-sky-200">Effortlessly.</span>
+        </motion.h1>
+        <motion.p
+          className="mt-6 max-w-[38rem] text-[17px] leading-relaxed text-white/80 sm:text-lg"
+          initial={{ opacity: 0, y: 18 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.8, delay: 0.3, ease }}
+        >
+          Upload your Excel or CSV file. Vouchify organizes transactions, checks balances, flags errors, and generates professional payment vouchers in seconds.
+        </motion.p>
       </div>
     </section>
   )

@@ -124,7 +124,7 @@ function Screen() {
  * The laptop frame (bezel, camera, base). What is shown on its 960 x 600 screen can be swapped with `children`;
  * without children it shows the Vouchify dashboard.
  */
-export default function LaptopDashboard({ children, label = 'The Vouchify dashboard shown on a laptop' }: { children?: ReactNode; label?: string }) {
+export default function LaptopDashboard({ children, label = 'The Vouchify dashboard shown on a laptop', className }: { children?: ReactNode; label?: string; className?: string }) {
   const box = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(0.5)
 
@@ -139,7 +139,7 @@ export default function LaptopDashboard({ children, label = 'The Vouchify dashbo
   }, [])
 
   return (
-    <div className="landing-float mx-auto w-full max-w-2xl" role="img" aria-label={label}>
+    <div className={`landing-float mx-auto w-full ${className ?? 'max-w-2xl'}`} role="img" aria-label={label}>
       <div className="rounded-t-2xl bg-slate-900 p-[2.2%] pb-[2.6%] shadow-2xl ring-1 ring-slate-950/20">
         <div className="mx-auto mb-[1.2%] size-1.5 rounded-full bg-slate-600" aria-hidden />
         <div ref={box} className="relative overflow-hidden rounded-md bg-white" style={{ aspectRatio: `${SCREEN_W} / ${SCREEN_H}` }}>
