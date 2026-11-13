@@ -8,6 +8,7 @@ import HeroDemo, { STAGES, useDemoLoop } from '@/components/landing/HeroDemo'
 import {
   ColumnMappingVisual, ExportVisual, StepExport, StepReview, StepUpload, ValidationVisual, WorkspaceVisual,
 } from '@/components/landing/Visuals'
+import SiteFooter from '@/components/landing/SiteFooter'
 
 /*
  * Design tokens for the landing page
@@ -542,19 +543,7 @@ function FinalCta() {
           </div>
         </Reveal>
       </div>
-      <footer>
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 pt-4 pb-28 text-[13px] text-white/75 sm:flex-row sm:px-6">
-          <span className="flex items-center gap-2.5">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-white text-[#184f90]"><ReceiptText className="size-[18px]" /></span>
-            <span className="text-[17px] tracking-tight text-white"><b className="font-semibold">vouch</b><span className="font-light">ify</span></span>
-          </span>
-          <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2" aria-label="Footer">
-            {NAV.map(([label, href]) => <a key={href} href={href} className="hover:text-white">{label}</a>)}
-            <Link to="/login" className="hover:text-white">Sign In</Link>
-          </nav>
-          <span>© {new Date().getFullYear()} Vouchify</span>
-        </div>
-      </footer>
+      <SiteFooter onHome />
     </section>
   )
 }
@@ -591,6 +580,15 @@ function BackToTop() {
 }
 
 export default function LandingPage() {
+  // Arriving from another page at /#section (e.g. the footer on About us): scroll to that section once it has rendered
+  useEffect(() => {
+    document.title = 'Vouchify'
+    const id = window.location.hash.slice(1)
+    if (!id) return
+    // The page draws its sections over a few frames; try again until the section is in place
+    const timers = [80, 300, 700].map((ms) => setTimeout(() => document.getElementById(id)?.scrollIntoView(), ms))
+    return () => timers.forEach(clearTimeout)
+  }, [])
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen bg-[#184f90] text-white antialiased selection:bg-white/25">

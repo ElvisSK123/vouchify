@@ -1,0 +1,87 @@
+import { Link } from 'react-router-dom'
+import { Phone, ReceiptText } from 'lucide-react'
+
+/** Contact details shown on the public pages. */
+export const CONTACT = {
+  phone: '+250787932359',
+  phoneDisplay: '+250 787 932 359',
+}
+
+type FooterLink = { label: string; to: string; anchor?: boolean }
+
+const COLUMNS: { title: string; links: FooterLink[] }[] = [
+  {
+    title: 'Explore',
+    links: [
+      { label: 'Features', to: '/#features', anchor: true },
+      { label: 'How it works', to: '/#how', anchor: true },
+      { label: 'Why Vouchify', to: '/#why', anchor: true },
+      { label: 'FAQ', to: '/#faq', anchor: true },
+    ],
+  },
+  {
+    title: 'Company',
+    links: [
+      { label: 'About us', to: '/about' },
+      { label: 'Create an account', to: '/login?mode=signup' },
+      { label: 'Sign in', to: '/login' },
+      { label: 'Delete account', to: '/settings' },
+    ],
+  },
+]
+
+/**
+ * Footer for the public pages: brand and one-line description, link columns, and contact.
+ * On the home page the Explore links scroll to their section; elsewhere they open the home page at it.
+ */
+export default function SiteFooter({ onHome = false }: { onHome?: boolean }) {
+  const linkClass = 'text-[14px] text-white/70 transition-colors hover:text-white focus-visible:text-white focus-visible:outline-none'
+  return (
+    <footer className="border-t border-white/10">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 pt-14 pb-10 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.4fr_1fr_1fr_1fr] lg:gap-8">
+        <div>
+          <Link to="/" className="inline-flex items-center gap-2.5" aria-label="Vouchify home">
+            <span className="flex size-8 items-center justify-center rounded-lg bg-white text-[#184f90]"><ReceiptText className="size-[18px]" /></span>
+            <span className="text-[17px] tracking-tight text-white"><b className="font-semibold">vouch</b><span className="font-light">ify</span></span>
+          </Link>
+          <p className="mt-5 max-w-xs text-[14px] leading-relaxed text-white/70">
+            Turn your company&apos;s spreadsheets into organised, balanced and ready-to-sign journal vouchers, all in one place.
+          </p>
+        </div>
+
+        {COLUMNS.map((col) => (
+          <nav key={col.title} aria-label={col.title}>
+            <h2 className="text-[14px] font-semibold text-white">{col.title}</h2>
+            <ul className="mt-5 grid gap-3.5">
+              {col.links.map((l) => (
+                <li key={l.label}>
+                  {l.anchor && onHome
+                    ? <a href={l.to.slice(1)} className={linkClass}>{l.label}</a>
+                    : <Link to={l.to} className={linkClass}>{l.label}</Link>}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ))}
+
+        <div>
+          <h2 className="text-[14px] font-semibold text-white">Contact</h2>
+          <ul className="mt-5 grid gap-3.5">
+            <li>
+              <a href={`tel:${CONTACT.phone}`} className={`${linkClass} inline-flex items-center gap-2 tabular-nums`}>
+                <Phone className="size-3.5" /> {CONTACT.phoneDisplay}
+              </a>
+            </li>
+            <li className="text-[14px] text-white/70">Kigali, Rwanda</li>
+          </ul>
+        </div>
+      </div>
+      <div className="border-t border-white/10">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-6 pb-24 text-[13px] text-white/55 sm:flex-row sm:px-6 sm:pb-6">
+          <span>© {new Date().getFullYear()} Vouchify. All rights reserved.</span>
+          <span>Journal Voucher &amp; Payment Application</span>
+        </div>
+      </div>
+    </footer>
+  )
+}

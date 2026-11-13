@@ -7,6 +7,7 @@ import AppLayout from '@/components/AppLayout'
 import LoginPage from '@/pages/Login'
 import ResetPasswordPage from '@/pages/ResetPassword'
 import LandingPage from '@/pages/Landing'
+import AboutPage from '@/pages/About'
 import DashboardPage from '@/pages/Dashboard'
 import VouchersPage from '@/pages/Vouchers'
 import VoucherFormPage from '@/pages/VoucherForm'
@@ -37,6 +38,7 @@ export default function App() {
       <Routes>
         <Route index element={<LandingPage />} />
         <Route path="login" element={<LoginPage />} />
+        <Route path="about" element={<AboutPage />} />
         <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
@@ -46,6 +48,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="reset-password" element={<ResetPasswordPage />} />
+      <Route path="about" element={<AboutPage />} />
       <Route element={<AppLayout />}>
         <Route index element={<DashboardPage />} />
         <Route path="vouchers" element={<VouchersPage />} />
