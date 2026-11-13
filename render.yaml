@@ -37,8 +37,8 @@ services:
         sync: false         # from resend.com (optional)
       - key: MAIL_FROM
         sync: false         # e.g. Vouchify <no-reply@yourdomain.com> (optional)
-      - key: FOUNDER_EMAILS
-        sync: false         # emails allowed into the founder admin site, comma separated
+      - key: FOUNDER_EMAILS  # emails allowed into the founder admin site, comma separated (the repository is private)
+        value: kagabashimwa@gmail.com
       - key: FOUNDER_SETUP_CODE
         generateValue: true # secret code for "Create account" on the admin site; copy it from Render's Environment tab
       - key: ADMIN_URL      # address of the founder admin site below (update if Render gives it another name)
