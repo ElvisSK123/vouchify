@@ -125,7 +125,7 @@ function SidebarBody({ collapsed, onNavigate, onToggle, onChangePassword }: { co
         </div>
       )}
       <nav className="flex flex-col gap-0.5 px-3 pt-4" aria-label="Main">
-        {!collapsed && <div className="px-3 pb-1.5 text-[11px] font-medium tracking-wide text-sidebar-foreground/60 uppercase">Workspace</div>}
+        {!collapsed && <div className="px-3 pb-1.5 text-[11px] font-medium text-sidebar-foreground/60">Workspace</div>}
         {main.map((i) => <NavItem key={i.to} item={i} collapsed={collapsed} onNavigate={onNavigate} />)}
       </nav>
       <nav className="mt-auto flex flex-col gap-0.5 border-t border-sidebar-border px-3 py-3" aria-label="Settings">

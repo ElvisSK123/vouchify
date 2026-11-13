@@ -138,7 +138,7 @@ export function ExportVisual() {
           >
             <div className="flex items-start justify-between">
               <div>
-                <div className="text-[11px] tracking-wide text-slate-400 uppercase">Journal voucher and payment application</div>
+                <div className="text-[11px] text-slate-400">Journal voucher and payment application</div>
                 <div className="mt-1 font-semibold">{v.payee}</div>
               </div>
               <div className="text-sm font-bold">No. {v.no}</div>
@@ -252,7 +252,7 @@ export function WorkspaceVisual() {
       </div>
       <div className="grid sm:grid-cols-2">
         <div className="border-b border-[#eceee9] p-5 sm:border-r sm:border-b-0">
-          <div className="text-xs font-medium tracking-wide text-slate-400 uppercase">Team</div>
+          <div className="text-xs font-medium text-slate-400">Team</div>
           <ul className="mt-3 space-y-3">
             {MEMBERS.map(([name, role, initials]) => (
               <li key={name} className="flex items-center gap-3 text-sm">
@@ -264,7 +264,7 @@ export function WorkspaceVisual() {
           </ul>
         </div>
         <div className="p-5">
-          <div className="text-xs font-medium tracking-wide text-slate-400 uppercase">Recent vouchers</div>
+          <div className="text-xs font-medium text-slate-400">Recent vouchers</div>
           <ul className="mt-3 space-y-3">
             {RECENT.map(([ref, payee, amt, status]) => (
               <li key={ref} className="flex items-center gap-3 text-sm">

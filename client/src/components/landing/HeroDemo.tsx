@@ -64,7 +64,7 @@ function Sheet({ compact = false, highlight = false }: { compact?: boolean; high
       </div>
       <table className="w-full border-collapse text-[12.5px] tabular-nums">
         <thead>
-          <tr className="bg-slate-50 text-left text-[11px] tracking-wide text-slate-500 uppercase">
+          <tr className="bg-slate-50 text-left text-[11px] text-slate-500">
             {['Date', 'Reference', 'Description', 'Debit', 'Credit', 'Currency'].map((h, i) => (
               <th key={h} className={`border-b border-slate-200 px-3 py-2 font-medium ${i >= 3 && i <= 4 ? 'text-right' : ''}`}>{h}</th>
             ))}
@@ -195,7 +195,7 @@ function StageValidation() {
         <div className="text-[13px] text-slate-500">Debit must equal credit</div>
       </div>
       <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-        <div className="grid grid-cols-[70px_100px_1fr_130px_130px_150px] border-b border-slate-200 bg-slate-50 px-5 py-2.5 text-[11px] tracking-wide text-slate-500 uppercase">
+        <div className="grid grid-cols-[70px_100px_1fr_130px_130px_150px] border-b border-slate-200 bg-slate-50 px-5 py-2.5 text-[11px] text-slate-500">
           <span>No.</span><span>Voucher</span><span>Payee</span><span className="text-right">Debit</span><span className="text-right">Credit</span><span className="text-right">Check</span>
         </div>
         {VOUCHERS.slice(0, 5).map((v, i) => (
@@ -241,7 +241,7 @@ function MiniVoucher({ v, delay }: { v: (typeof VOUCHERS)[number]; delay: number
       transition={{ delay, duration: 0.5, ease }}
     >
       <div className="flex items-start justify-between">
-        <div className="text-[11px] tracking-wide text-slate-400 uppercase">Payment voucher</div>
+        <div className="text-[11px] text-slate-400">Payment voucher</div>
         <div className="text-[13px] font-bold">No. {v.no}</div>
       </div>
       <div className="mt-2 text-[14px] font-semibold">{v.payee}</div>

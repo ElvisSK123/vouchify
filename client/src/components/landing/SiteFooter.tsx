@@ -52,7 +52,7 @@ export default function SiteFooter({ onHome = false, tone = 'blue' }: { onHome?:
   const linkClass = 'text-[14px] text-white/70 transition-colors hover:text-white focus-visible:text-white focus-visible:outline-none'
   const socials = SOCIAL.filter((s) => s.url)
   return (
-    <footer className={cn('text-white', tone === 'navy' ? 'bg-[#142238]' : 'border-t border-white/10')}>
+    <footer className={cn('text-white', tone === 'navy' ? 'bg-[#142238]' : '')}>
       <div className="mx-auto grid max-w-6xl gap-10 px-4 pt-14 pb-10 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.4fr_1fr_1fr_1fr] lg:gap-8">
         <div>
           <Link to="/" className="inline-flex items-center gap-2.5" aria-label="Vouchify home">

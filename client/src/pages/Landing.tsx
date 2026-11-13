@@ -85,7 +85,7 @@ function PrimaryCta({ to, children, className }: { to: string; children: React.R
 }
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
-  return <p className="text-[13px] font-medium tracking-[0.14em] text-sky-200 uppercase">{children}</p>
+  return <p className="text-[13px] font-medium text-sky-200">{children}</p>
 }
 
 function Reveal({ children, delay = 0, className }: { children: React.ReactNode; delay?: number; className?: string }) {
@@ -391,7 +391,7 @@ function BeforeAfter() {
         </Reveal>
         <div className="mt-14 grid border-t border-white/15 md:grid-cols-2">
           <Reveal className="border-b border-white/15 py-10 md:border-r md:border-b-0 md:pr-12">
-            <div className="text-[13px] font-medium tracking-[0.14em] text-white/70 uppercase">Before Vouchify</div>
+            <div className="text-[13px] font-medium text-white/70">Before Vouchify</div>
             <ul className="mt-7 space-y-5">
               {BEFORE.map((t) => (
                 <li key={t} className="flex items-center gap-4 text-lg text-white/70">
@@ -401,7 +401,7 @@ function BeforeAfter() {
             </ul>
           </Reveal>
           <Reveal delay={0.1} className="py-10 md:pl-12">
-            <div className="text-[13px] font-medium tracking-[0.14em] text-sky-200 uppercase">With Vouchify</div>
+            <div className="text-[13px] font-medium text-sky-200">With Vouchify</div>
             <ul className="mt-7 space-y-5">
               {AFTER.map((t) => (
                 <li key={t} className="flex items-center gap-4 text-lg text-white">
