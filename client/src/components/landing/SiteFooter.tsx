@@ -28,6 +28,7 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
       { label: 'Features', to: '/#features', anchor: true },
       { label: 'How it works', to: '/#how', anchor: true },
       { label: 'Why Vouchify', to: '/#why', anchor: true },
+      { label: 'Pricing', to: '/#pricing', anchor: true },
       { label: 'FAQ', to: '/#faq', anchor: true },
     ],
   },

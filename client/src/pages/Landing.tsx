@@ -9,6 +9,7 @@ import {
   ColumnMappingVisual, ExportVisual, StepExport, StepReview, StepUpload, ValidationVisual, WorkspaceVisual,
 } from '@/components/landing/Visuals'
 import SiteFooter from '@/components/landing/SiteFooter'
+import Pricing from '@/components/landing/Pricing'
 
 /*
  * Design tokens for the landing page
@@ -22,6 +23,7 @@ const NAV = [
   ['Features', '#features'],
   ['How it works', '#how'],
   ['Why Vouchify', '#why'],
+  ['Pricing', '#pricing'],
   ['FAQ', '#faq'],
 ] as const
 
@@ -599,6 +601,7 @@ export default function LandingPage() {
           <HowItWorks />
           <BeforeAfter />
           <Teams />
+          <Pricing />
           <Faq />
         </main>
         <FinalCta />
