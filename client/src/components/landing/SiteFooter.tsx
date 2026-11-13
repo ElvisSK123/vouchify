@@ -10,9 +10,8 @@ export const CONTACT = {
   email: 'team@vouchify.today',
 }
 
-/**
- * Social profiles. An icon only appears once its address is filled in,
- * so the footer never links to a profile that does not exist.
+/** Social profiles. Each icon is always shown; it becomes a link once its address is filled in,
+ * so the footer never sends visitors to a profile that is not yours.
  */
 export const SOCIAL: { label: string; url: string; Icon: typeof XLogo }[] = [
   { label: 'Vouchify on X', url: '', Icon: XLogo },
@@ -50,7 +49,6 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
  */
 export default function SiteFooter({ onHome = false, tone = 'blue' }: { onHome?: boolean; tone?: 'blue' | 'navy' }) {
   const linkClass = 'text-[14px] text-white/70 transition-colors hover:text-white focus-visible:text-white focus-visible:outline-none'
-  const socials = SOCIAL.filter((s) => s.url)
   return (
     <footer className={cn('text-white', tone === 'navy' ? 'bg-[#142238]' : '')}>
       <div className="mx-auto grid max-w-6xl gap-10 px-4 pt-14 pb-10 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.4fr_1fr_1fr_1fr] lg:gap-8">
@@ -62,17 +60,22 @@ export default function SiteFooter({ onHome = false, tone = 'blue' }: { onHome?:
           <p className="mt-5 max-w-xs text-[14px] leading-relaxed text-white/70">
             Turn your company&apos;s spreadsheets into organised, balanced and ready-to-sign journal vouchers, all in one place.
           </p>
-          {socials.length > 0 && (
-            <ul className="mt-6 flex items-center gap-5">
-              {socials.map(({ label, url, Icon }) => (
-                <li key={label}>
+          <ul className="mt-6 flex items-center gap-5" aria-label="Social media">
+            {SOCIAL.map(({ label, url, Icon }) => (
+              <li key={label}>
+                {url ? (
                   <a href={url} target="_blank" rel="noopener noreferrer" aria-label={label} className="text-white/70 transition-colors hover:text-white">
                     <Icon className="size-5" />
                   </a>
-                </li>
-              ))}
-            </ul>
-          )}
+                ) : (
+                  // Shown but not linked until the real profile address is set in SOCIAL above
+                  <span title={`${label}: coming soon`} aria-label={`${label}: coming soon`} className="block text-white/70">
+                    <Icon className="size-5" />
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
         </div>
 
         {COLUMNS.map((col) => (

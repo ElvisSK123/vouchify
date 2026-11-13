@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { MotionConfig, motion, useInView } from 'framer-motion'
 import {
   ArrowRight, Building2, Calculator, Factory, FileSpreadsheet, FolderSearch, HardHat, Languages, Layers, ListChecks, Menu,
-  ReceiptText, Repeat, Target, X,
+  ReceiptText, Repeat, X,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import SiteFooter from '@/components/landing/SiteFooter'
@@ -185,25 +185,28 @@ export default function AboutPage() {
             </Reveal>
           </section>
 
-          {/* Mission */}
+          {/* Mission: statement on the left, heading on the right */}
           <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
-            <Reveal className="max-w-3xl">
-              <span className="flex size-11 items-center justify-center rounded-xl bg-white/10"><Target className="size-5" /></span>
-              <Heading className="mt-6">Our mission</Heading>
-              <p className="mt-5 text-[1.55rem] leading-[1.35] font-medium tracking-[-0.015em] sm:text-[1.9rem]">
-                To simplify financial documentation through technology, making accounting processes more efficient, organized, and accessible for businesses.
-              </p>
-              <p className="mt-6 max-w-2xl text-[16px] leading-relaxed text-white/75">
-                We believe technology should reduce repetitive work, improve consistency, and give businesses better tools to manage their financial information.
-              </p>
-            </Reveal>
+            <div className="grid gap-6 lg:grid-cols-[1fr_16rem] lg:gap-16">
+              <Reveal className="lg:order-2 lg:text-right">
+                <Heading>Our mission</Heading>
+              </Reveal>
+              <Reveal delay={0.08} className="max-w-3xl lg:order-1">
+                <p className="text-[1.55rem] leading-[1.35] font-normal tracking-[-0.015em] sm:text-[1.9rem]">
+                  To simplify financial documentation through technology, making accounting processes more efficient, organized, and accessible for businesses.
+                </p>
+                <p className="mt-6 max-w-2xl text-[16px] leading-relaxed text-white/75">
+                  We believe technology should reduce repetitive work, improve consistency, and give businesses better tools to manage their financial information.
+                </p>
+              </Reveal>
+            </div>
           </section>
 
           {/* Vision */}
           <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-20">
             <Reveal className="max-w-3xl">
               <Heading>Our vision</Heading>
-              <p className="mt-5 text-[1.35rem] leading-[1.45] font-medium tracking-[-0.01em] text-white/90">
+              <p className="mt-5 text-[1.35rem] leading-[1.45] font-normal tracking-[-0.01em] text-white/90">
                 To become a trusted digital platform for accounting documentation and financial workflow automation, helping businesses work smarter across Africa and beyond.
               </p>
             </Reveal>
