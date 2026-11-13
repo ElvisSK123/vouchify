@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Building2, CheckCircle2, Loader2, ReceiptText, UserPlus, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Building2, CheckCircle2, Loader2, ReceiptText, UserPlus, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { api } from '@/lib/api'
 import { useAuth, type CompanyDetails } from '@/lib/auth'
@@ -43,16 +43,16 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false)
   const signup = mode !== 'signin'
   // Set when a new person used "Continue with Google": they only choose a company, no name or password
-  const [googleNew, setGoogleNew] = useState<{ credential: string; name: string; email: string } | null>(null)
+  const [googleNew, setGoogleNew] = useState<{ accessToken: string; name: string; email: string } | null>(null)
   const [forgotOpen, setForgotOpen] = useState(false)
   const config = useQuery({ queryKey: ['public-config'], queryFn: () => api<{ googleClientId: string | null; passwordResetByEmail: boolean }>('/config'), staleTime: Infinity })
 
-  async function onGoogle(credential: string) {
+  async function onGoogle(accessToken: string) {
     setBusy(true)
     try {
-      const r = await google(credential)
+      const r = await google(accessToken)
       if ('needsSignup' in r) {
-        setGoogleNew({ credential, name: r.name, email: r.email })
+        setGoogleNew({ accessToken, name: r.name, email: r.email })
         if (mode === 'signin') setMode(invite ? 'join' : 'company')
         toast.message(`Welcome, ${r.name}. Register your company or join one to finish.`)
       }
@@ -91,7 +91,7 @@ export default function LoginPage() {
     setBusy(true)
     try {
       if (googleNew && mode !== 'signin') {
-        const r = await google(googleNew.credential, mode === 'company' ? { mode, company } : { mode: 'join', joinCode: code })
+        const r = await google(googleNew.accessToken, mode === 'company' ? { mode, company } : { mode: 'join', joinCode: code })
         if ('user' in r) toast.success(mode === 'company' ? `${company.name} is registered. You are its administrator.` : `You joined ${joinInfo.data?.companyName}.`)
       } else if (mode === 'company') {
         await register({ mode, name, email, password, company })
@@ -152,15 +152,40 @@ export default function LoginPage() {
       </div>
 
       <div className="flex flex-col items-center justify-center gap-4 p-6">
-        <Link to="/" className="flex w-full max-w-md items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-          <ArrowLeft className="size-4" /> Back to home
-        </Link>
+        <div className="flex w-full max-w-md flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
+          <Link to="/" className="flex items-center gap-1 text-muted-foreground hover:text-foreground">
+            <ArrowLeft className="size-4" /> Back to home
+          </Link>
+          <span className="text-muted-foreground">
+            {signup ? 'Already have an account? ' : 'New to Vouchify? '}
+            <button
+              type="button"
+              className="inline-flex items-center gap-0.5 font-medium text-foreground underline underline-offset-4 hover:text-primary"
+              onClick={() => { setGoogleNew(null); switchTo(signup ? 'signin' : 'company') }}
+            >
+              {signup ? 'Sign in' : 'Create an account'} <ArrowRight className="size-3.5" />
+            </button>
+          </span>
+        </div>
         <Card className="w-full max-w-md">
           <CardHeader>
             <CardTitle className="text-xl">{title}</CardTitle>
             <CardDescription>{description}</CardDescription>
           </CardHeader>
           <CardContent>
+            {!googleNew && (
+              <>
+                <GoogleButton
+                  clientId={config.data?.googleClientId}
+                  label={signup ? 'Sign up with Google' : 'Continue with Google'}
+                  disabled={busy || config.isLoading}
+                  onToken={onGoogle}
+                />
+                <div className="my-5 flex items-center gap-3 text-xs text-muted-foreground">
+                  <span className="h-px flex-1 bg-border" />or {signup ? 'sign up' : 'sign in'} with email<span className="h-px flex-1 bg-border" />
+                </div>
+              </>
+            )}
             {signup && (
               <div className="mb-5 grid grid-cols-2 gap-2 rounded-lg bg-muted p-1" role="tablist">
                 {([
@@ -267,22 +292,6 @@ export default function LoginPage() {
                 {mode === 'signin' ? 'Sign in' : mode === 'company' ? 'Register company' : 'Join company'}
               </Button>
             </form>
-            {config.data?.googleClientId && !googleNew && (
-              <>
-                <div className="my-4 flex items-center gap-3 text-xs text-muted-foreground"><span className="h-px flex-1 bg-border" />or<span className="h-px flex-1 bg-border" /></div>
-                <GoogleButton clientId={config.data.googleClientId} text={signup ? 'signup_with' : 'continue_with'} onCredential={onGoogle} />
-              </>
-            )}
-            <p className="mt-4 text-center text-sm text-muted-foreground">
-              {signup ? 'Already have an account? ' : 'New to Vouchify? '}
-              <button
-                type="button"
-                className="font-medium text-primary underline-offset-4 hover:underline"
-                onClick={() => { setGoogleNew(null); switchTo(signup ? 'signin' : 'company') }}
-              >
-                {signup ? 'Sign in' : 'Register your company or join one'}
-              </button>
-            </p>
           </CardContent>
         </Card>
       </div>

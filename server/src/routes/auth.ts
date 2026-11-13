@@ -107,29 +107,44 @@ function assertCanSignIn(user: { active: boolean; company: { active: boolean } |
 /* ---------- Sign in with Google (free) ---------- */
 const google = new OAuth2Client();
 const googleSchema = z.object({
-  credential: z.string().min(20),
+  /** ID token from Google's standard button */
+  credential: z.string().min(20).optional(),
+  /** Access token from the Google popup behind Vouchify's own "Continue with Google" button */
+  accessToken: z.string().min(20).optional(),
   mode: z.enum(['company', 'join']).optional(),
   company: companyFields.optional(),
   joinCode: z.string().trim().min(4).optional(),
-});
+}).refine((b) => b.credential || b.accessToken, { message: 'Missing Google sign-in token' });
+
+/** Asks Google who signed in, and checks the sign-in was made for THIS app (not another site's token). */
+async function googleIdentity(b: { credential?: string; accessToken?: string }): Promise<{ email: string; name: string; verified: boolean }> {
+  if (b.credential) {
+    const payload = (await google.verifyIdToken({ idToken: b.credential, audience: env.googleClientId })).getPayload();
+    return { email: payload?.email ?? '', name: payload?.name ?? '', verified: Boolean(payload?.email_verified) };
+  }
+  const info = await fetch(`https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(b.accessToken!)}`).then((r) => (r.ok ? r.json() : null)) as
+    { aud?: string; azp?: string; email?: string; email_verified?: string | boolean; expires_in?: string } | null;
+  if (!info || (info.aud !== env.googleClientId && info.azp !== env.googleClientId) || Number(info.expires_in ?? 0) <= 0) throw new Error('token not for this app');
+  const profile = await fetch('https://openidconnect.googleapis.com/v1/userinfo', { headers: { Authorization: `Bearer ${b.accessToken}` } }).then((r) => (r.ok ? r.json() : {})) as { name?: string };
+  return { email: info.email ?? '', name: profile.name ?? '', verified: info.email_verified === true || info.email_verified === 'true' };
+}
 
 /**
- * The Google button gives a signed ID token. Known email: signed in.
+ * Sign in with Google. Known email: signed in.
  * Unknown email: { needsSignup } so the page asks to create a company or join one, then calls again with that choice.
  */
 router.post('/google', async (req, res) => {
-  if (!env.googleClientId) throw new HttpError(501, 'Google sign-in is not set up on this server');
+  if (!env.googleClientId) throw new HttpError(501, 'Google sign-in is not set up on this server yet');
   const body = googleSchema.parse(req.body);
-  let payload;
+  let who;
   try {
-    const ticket = await google.verifyIdToken({ idToken: body.credential, audience: env.googleClientId });
-    payload = ticket.getPayload();
+    who = await googleIdentity(body);
   } catch {
     throw new HttpError(401, 'Google sign-in failed. Please try again.');
   }
-  if (!payload?.email || !payload.email_verified) throw new HttpError(401, 'Your Google email address is not verified');
-  const email = payload.email.toLowerCase();
-  const name = (payload.name || email.split('@')[0]).trim();
+  if (!who.email || !who.verified) throw new HttpError(401, 'Your Google email address is not verified');
+  const email = who.email.toLowerCase();
+  const name = (who.name || email.split('@')[0]).trim();
 
   const existing = await prisma.user.findUnique({ where: { email }, include: { company: true } });
   if (existing) {

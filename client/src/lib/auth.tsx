@@ -21,7 +21,7 @@ interface AuthState {
   login: (email: string, password: string) => Promise<void>
   register: (input: RegisterInput) => Promise<User>
   /** Sign in (or sign up, when `signup` is given) with a Google ID token. Unknown emails return needsSignup. */
-  google: (credential: string, signup?: { mode: 'company'; company: CompanyDetails } | { mode: 'join'; joinCode: string }) => Promise<{ user: User } | { needsSignup: true; name: string; email: string }>
+  google: (accessToken: string, signup?: { mode: 'company'; company: CompanyDetails } | { mode: 'join'; joinCode: string }) => Promise<{ user: User } | { needsSignup: true; name: string; email: string }>
   /** Re-reads the signed-in user, e.g. after the company profile changed */
   refresh: () => Promise<void>
   logout: () => void
@@ -63,8 +63,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return r.user
   }, [])
 
-  const google = useCallback(async (credential: string, signup?: { mode: 'company'; company: CompanyDetails } | { mode: 'join'; joinCode: string }) => {
-    const r = await api<{ token: string; user: User } | { needsSignup: true; name: string; email: string }>('/auth/google', { body: { credential, ...signup } })
+  const google = useCallback(async (accessToken: string, signup?: { mode: 'company'; company: CompanyDetails } | { mode: 'join'; joinCode: string }) => {
+    const r = await api<{ token: string; user: User } | { needsSignup: true; name: string; email: string }>('/auth/google', { body: { accessToken, ...signup } })
     if ('needsSignup' in r) return r
     setToken(r.token)
     setUser(r.user)
