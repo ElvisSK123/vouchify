@@ -1,0 +1,37 @@
+# Render blueprint: one web service that serves the API and the React app.
+# The database is on Neon (free); paste its connection string as DATABASE_URL when Render asks.
+services:
+  - type: web
+    name: vouchify
+    runtime: node
+    plan: free            # free plan sleeps after 15 min idle; "starter" ($7/month) stays awake
+    region: frankfurt     # closest Render region to Rwanda
+    branch: main
+    healthCheckPath: /api/health
+    buildCommand: >-
+      npm ci --include=dev &&
+      npm --prefix server ci --include=dev &&
+      npm --prefix client ci --include=dev &&
+      (cd server && npx prisma generate) &&
+      npm run build
+    # Applies new tables/columns before starting. It refuses changes that would delete data.
+    startCommand: (cd server && npx prisma db push --skip-generate) && npm start
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        sync: false         # Neon connection string, entered in Render
+      - key: JWT_SECRET
+        generateValue: true # Render creates a long random secret
+      - key: JWT_EXPIRES_IN
+        value: 8h
+      - key: ADMIN_SIGNUP_LIMIT
+        value: "2"
+      - key: GOOGLE_CLIENT_ID
+        sync: false         # from Google Cloud Console (optional)
+      - key: RESEND_API_KEY
+        sync: false         # from resend.com (optional)
+      - key: MAIL_FROM
+        sync: false         # e.g. Vouchify <no-reply@yourdomain.com> (optional)

@@ -1,0 +1,28 @@
+# Dependencies and builds
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Secrets: never commit these
+.env
+.env.*
+!.env.example
+
+# Company data: database dumps, uploads and test spreadsheets stay on this PC
+backups/
+uploads/
+*.sql
+*.sql.gz
+*.xlsx
+*.xls
+*.csv
+
+# Local tools and editor files
+.claude/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+server/_dump.mts

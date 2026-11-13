@@ -1,0 +1,234 @@
+// Vouchify — multi-company Journal Voucher & Payment Application system
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  ACCOUNTANT
+  APPROVER
+  VIEWER
+}
+
+enum PaymentMode {
+  CHEQUE
+  BANK_TRANSFER
+  MOBILE_MONEY
+  CASH
+}
+
+enum VoucherStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  PAID
+  VOID
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  INCOME
+  EXPENSE
+}
+
+/// A registered company. Every user, project, account and voucher belongs to exactly one company.
+model Company {
+  id        String   @id @default(cuid())
+  name      String
+  tin       String?  @unique
+  address   String?
+  phone     String?
+  email     String?
+  country   String   @default("Rwanda")
+  currency  String   @default("RWF")
+  // Code staff type (or open as an invite link) to join this company
+  joinCode  String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users    User[]
+  projects Project[]
+  accounts Account[]
+  vouchers Voucher[]
+  uploads  Upload[]
+}
+
+/// One Excel or CSV file uploaded to Excel to Voucher: the file, what was read from it, and the vouchers saved from it.
+model Upload {
+  id          String   @id @default(cuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  fileName    String
+  fileSize    Int      @default(0)
+  // The original file, so it can be read again with a corrected column matching or currency
+  fileData    Bytes?
+  // The generated vouchers and checks (BatchResult), as last read
+  result      Json?
+  mapping     Json?
+  currency    String?
+  // Summary for the cards
+  projects    String   @default("")
+  rowCount    Int      @default(0)
+  voucherCount Int     @default(0)
+  balanced    Int      @default(0)
+  unbalanced  Int      @default(0)
+  needsReview Int      @default(0)
+  createdById String
+  createdBy   User     @relation("UploadedBy", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  vouchers Voucher[]
+
+  @@index([companyId, createdAt])
+}
+
+model User {
+  id           String   @id @default(cuid())
+  companyId    String
+  company      Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(ACCOUNTANT)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  vouchersCreated Voucher[]  @relation("CreatedBy")
+  auditLogs       AuditLog[]
+  uploads         Upload[]   @relation("UploadedBy")
+
+  @@index([companyId])
+}
+
+model Project {
+  id              String   @id @default(cuid())
+  companyId       String
+  company         Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  name            String
+  code            String?
+  // Default cash / bank account credited when paying out of this project
+  cashAccountCode String?
+  cashAccountName String?
+  active          Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  vouchers Voucher[]
+
+  @@unique([companyId, name])
+  @@unique([companyId, code])
+}
+
+model Account {
+  id        String      @id @default(cuid())
+  companyId String
+  company   Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  code      String
+  name      String
+  type      AccountType @default(EXPENSE)
+  active    Boolean     @default(true)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@unique([companyId, code])
+}
+
+model Voucher {
+  id     String @id @default(cuid())
+  // Sequential number shown on the printed voucher ("Voucher Number")
+  number Int
+  date   DateTime
+
+  companyId String
+  company   Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  projectId   String
+  project     Project     @relation(fields: [projectId], references: [id])
+  paymentMode PaymentMode @default(CASH)
+
+  // Pay to supplier section
+  companyName       String?
+  bankAccountName   String?
+  bankAccountNumber String?
+  invoiceNumber     String?
+  amount            Decimal  @db.Decimal(18, 2)
+  amountInWords     String?
+  currency          String   @default("RWF")
+  invoiceDetails    String?
+
+  // Signatories (names typed on the printed voucher)
+  directorName         String?
+  projectManagerName   String?
+  financeManagerName   String?
+  managingDirectorName String?
+  payeeName            String?
+  receiptDate          DateTime?
+
+  status    VoucherStatus @default(DRAFT)
+  notes     String?
+  source    String? // "manual" or the imported file name
+
+  // Set when the voucher was saved from Excel to Voucher: the upload and the generated voucher's key in it
+  uploadId  String?
+  upload    Upload?  @relation(fields: [uploadId], references: [id], onDelete: SetNull)
+  batchKey  String?
+
+  createdById String
+  createdBy   User     @relation("CreatedBy", fields: [createdById], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  lines     VoucherLine[]
+  auditLogs AuditLog[]
+
+  @@unique([companyId, number])
+  @@index([companyId])
+  @@index([uploadId])
+  @@index([status])
+  @@index([date])
+  @@index([projectId])
+}
+
+model VoucherLine {
+  id          String  @id @default(cuid())
+  voucherId   String
+  voucher     Voucher @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+  position    Int
+  accountCode String
+  accountName String
+  narration   String?
+  debit       Decimal @default(0) @db.Decimal(18, 2)
+  credit      Decimal @default(0) @db.Decimal(18, 2)
+
+  @@index([voucherId])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  voucherId String?
+  voucher   Voucher? @relation(fields: [voucherId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  note      String?
+  createdAt DateTime @default(now())
+
+  @@index([voucherId])
+}
+
+model Counter {
+  key   String @id
+  value Int
+}
