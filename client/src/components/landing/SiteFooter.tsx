@@ -111,12 +111,13 @@ export default function SiteFooter({ onHome = false, tone = 'blue' }: { onHome?:
         </div>
       </div>
       <div className="border-t border-white/10">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-6 pb-24 text-[13px] text-white/55 sm:flex-row sm:px-6 sm:pb-6">
-          <span>© {new Date().getFullYear()} Vouchify. All rights reserved.</span>
-          <nav aria-label="Legal" className="flex items-center gap-5">
-            <Link to="/privacy" className="hover:text-white">Privacy Policy</Link>
-            <Link to="/terms" className="hover:text-white">Terms and Conditions</Link>
+        {/* Legal links on the left, copyright on the right */}
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 py-6 pb-24 text-[13.5px] sm:flex-row sm:px-6 sm:pb-6">
+          <nav aria-label="Legal" className="flex items-center gap-7">
+            <Link to="/privacy" className="text-white/75 transition-colors hover:text-white">Privacy Policy</Link>
+            <Link to="/terms" className="text-white/75 transition-colors hover:text-white">Terms and Conditions</Link>
           </nav>
+          <span className="text-white/60">© {new Date().getFullYear()} Vouchify. All rights reserved.</span>
         </div>
       </div>
     </footer>
