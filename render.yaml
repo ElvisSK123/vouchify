@@ -15,7 +15,7 @@ services:
       (cd server && npx prisma generate) &&
       npm run build
     # Applies new tables/columns before starting. It refuses changes that would delete data.
-    startCommand: (cd server && npx prisma db push --skip-generate) && npm start
+    startCommand: node server/scripts/start.cjs
     envVars:
       - key: NODE_ENV
         value: production
