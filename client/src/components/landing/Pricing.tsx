@@ -148,12 +148,6 @@ export default function Pricing() {
           {PLANS.map((p) => <PlanCard key={p.id} plan={p} billing={billing} />)}
         </div>
 
-        <p className="mx-auto mt-10 max-w-2xl text-center text-[13px] leading-relaxed text-white/60">
-          All prices are in Rwandan francs (RWF). Creating your account is free; to activate a paid plan, contact us at{' '}
-          <a href={`mailto:${CONTACT.email}`} className="text-white/80 underline underline-offset-4 hover:text-white">{CONTACT.email}</a>{' '}
-          or <a href={`tel:${CONTACT.phone}`} className="text-white/80 underline underline-offset-4 hover:text-white">{CONTACT.phoneDisplay}</a>.
-          Features marked “Soon” are on our roadmap.
-        </p>
       </div>
     </section>
   )
