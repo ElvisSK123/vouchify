@@ -57,6 +57,7 @@ model Company {
   updatedAt DateTime @updatedAt
 
   users    User[]
+  notifications Notification[]
   projects Project[]
   accounts Account[]
   vouchers Voucher[]
@@ -102,12 +103,15 @@ model User {
   passwordHash String
   role         Role     @default(ACCOUNTANT)
   active       Boolean  @default(true)
+  /// Send notification emails (when email is set up on the server)
+  emailNotifications Boolean @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   vouchersCreated Voucher[]  @relation("CreatedBy")
   auditLogs       AuditLog[]
   uploads         Upload[]   @relation("UploadedBy")
+  notifications   Notification[]
 
   @@index([companyId])
 }
@@ -231,4 +235,23 @@ model AuditLog {
 model Counter {
   key   String @id
   value Int
+}
+
+/// Something a person should know about: a voucher to approve, a decision on their voucher, a new member.
+model Notification {
+  id        String    @id @default(cuid())
+  companyId String
+  company   Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  title     String
+  body      String?
+  /// In-app path to open, e.g. /vouchers/abc
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt, createdAt])
+  @@index([companyId])
 }

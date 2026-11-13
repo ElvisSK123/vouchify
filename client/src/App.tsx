@@ -8,6 +8,8 @@ import LoginPage from '@/pages/Login'
 import ResetPasswordPage from '@/pages/ResetPassword'
 import LandingPage from '@/pages/Landing'
 import AboutPage from '@/pages/About'
+import PrivacyPage from '@/pages/Privacy'
+import TermsPage from '@/pages/Terms'
 import DashboardPage from '@/pages/Dashboard'
 import VouchersPage from '@/pages/Vouchers'
 import VoucherFormPage from '@/pages/VoucherForm'
@@ -39,6 +41,8 @@ export default function App() {
         <Route index element={<LandingPage />} />
         <Route path="login" element={<LoginPage />} />
         <Route path="about" element={<AboutPage />} />
+        <Route path="privacy" element={<PrivacyPage />} />
+        <Route path="terms" element={<TermsPage />} />
         <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
@@ -49,6 +53,8 @@ export default function App() {
     <Routes>
       <Route path="reset-password" element={<ResetPasswordPage />} />
       <Route path="about" element={<AboutPage />} />
+      <Route path="privacy" element={<PrivacyPage />} />
+      <Route path="terms" element={<TermsPage />} />
       <Route element={<AppLayout />}>
         <Route index element={<DashboardPage />} />
         <Route path="vouchers" element={<VouchersPage />} />

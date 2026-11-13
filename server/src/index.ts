@@ -16,6 +16,7 @@ import dashboardRoutes from './routes/dashboard.js';
 import batchRoutes from './routes/batch.js';
 import companyRoutes from './routes/company.js';
 import { accounts, projects } from './routes/masters.js';
+import notificationRoutes from './routes/notifications.js';
 
 
 const app = express();
@@ -60,6 +61,7 @@ app.use('/api/batch', batchRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/projects', projects);
 app.use('/api/accounts', accounts);
+app.use('/api/notifications', notificationRoutes);
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'API route not found')));
 
 // In production, serve the built React app from client/dist

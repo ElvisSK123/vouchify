@@ -11,6 +11,7 @@ import { env } from '../lib/env.js';
 import { companyPublic, newJoinCode, normalizeJoinCode, publicUser } from '../services/companyService.js';
 import { checkPassword, notRemoved, removeUser } from '../services/accountRemoval.js';
 import { sendMail } from '../services/mail.js';
+import { notifyMemberJoined } from '../services/notifications.js';
 
 const router = Router();
 
@@ -88,6 +89,7 @@ async function createAccount(a: NewAccount) {
     },
     { isolationLevel: 'Serializable' },
   );
+  await notifyMemberJoined(company.id, created).catch((e) => console.error('notify failed', e));
   return created.id;
 }
 
@@ -217,8 +219,9 @@ router.get('/me', requireAuth, async (req, res) => {
 });
 
 router.patch('/me', requireAuth, async (req, res) => {
-  const { name } = z.object({ name: z.string().trim().min(2).max(120) }).parse(req.body);
-  await prisma.user.update({ where: { id: req.user!.id }, data: { name } });
+  // Own profile: name and whether to receive notification emails
+  const data = z.object({ name: z.string().trim().min(2).max(120).optional(), emailNotifications: z.boolean().optional() }).parse(req.body);
+  await prisma.user.update({ where: { id: req.user!.id }, data });
   res.json({ user: (await session(req.user!.id)).user });
 });
 

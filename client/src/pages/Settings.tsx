@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { PageHeader } from '@/components/common'
 import ChangePasswordDialog from '@/components/ChangePasswordDialog'
@@ -73,6 +74,11 @@ function AccountSettings() {
     onSuccess: async () => { toast.success('Name saved'); await refresh() },
     onError: (e: Error) => toast.error(e.message),
   })
+  const emailPref = useMutation({
+    mutationFn: (on: boolean) => api('/auth/me', { method: 'PATCH', body: { emailNotifications: on } }),
+    onSuccess: async (_d, on) => { toast.success(on ? 'Notification emails turned on' : 'Notification emails turned off'); await refresh() },
+    onError: (e: Error) => toast.error(e.message),
+  })
   const remove = useMutation({
     mutationFn: (password: string) => api('/auth/me', { method: 'DELETE', body: { password } }),
     onSuccess: () => { toast.success('Your account was deleted'); setConfirm(false); logout() },
@@ -93,6 +99,27 @@ function AccountSettings() {
             <div className="grid gap-2"><Label>Role</Label><Input value={`${user ? roleLabels[user.role] : ''} · ${user?.company?.name ?? ''}`} disabled /></div>
             <div><Button type="submit" disabled={saveName.isPending || name.trim() === user?.name}><Save /> Save</Button></div>
           </form>
+        </CardContent>
+      </Card>
+
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle>Notifications</CardTitle>
+          <CardDescription>The bell at the top of the app always shows vouchers waiting for you and decisions on yours. You can also get these by email.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <label className="flex max-w-lg cursor-pointer items-start gap-3">
+            <Checkbox
+              className="mt-0.5"
+              checked={user?.emailNotifications !== false}
+              disabled={emailPref.isPending}
+              onCheckedChange={(c) => emailPref.mutate(Boolean(c))}
+            />
+            <span className="text-sm">
+              <span className="font-medium">Email me about my vouchers and approvals</span>
+              <span className="block text-muted-foreground">For example when a voucher is waiting for your approval, or yours was approved, rejected or paid.</span>
+            </span>
+          </label>
         </CardContent>
       </Card>
 

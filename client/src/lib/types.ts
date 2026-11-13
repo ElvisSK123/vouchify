@@ -23,6 +23,8 @@ export interface User {
   email: string
   role: Role
   active?: boolean
+  /** Receives notification emails (when email is switched on for the server) */
+  emailNotifications?: boolean
   createdAt?: string
   companyId?: string
   company?: Company

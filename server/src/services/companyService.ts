@@ -15,7 +15,7 @@ export const companyPublic = {
   id: true, name: true, tin: true, address: true, phone: true, email: true, country: true, currency: true, createdAt: true,
 } satisfies Prisma.CompanySelect;
 
-export const publicUser = { id: true, name: true, email: true, role: true, active: true, createdAt: true, companyId: true } satisfies Prisma.UserSelect;
+export const publicUser = { id: true, name: true, email: true, role: true, active: true, createdAt: true, companyId: true, emailNotifications: true } satisfies Prisma.UserSelect;
 
 /** Safe file-name prefix from a company name, e.g. "STECOL CORPORATION" -> "STECOL_CORPORATION". */
 export const fileSlug = (name: string) => name.normalize('NFKD').replace(/[^\w]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 40) || 'Company';

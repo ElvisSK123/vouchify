@@ -291,6 +291,13 @@ export default function LoginPage() {
                 {busy && <Loader2 className="animate-spin" />}
                 {mode === 'signin' ? 'Sign in' : mode === 'company' ? 'Register company' : 'Join company'}
               </Button>
+              {signup && (
+                <p className="text-center text-xs leading-relaxed text-muted-foreground">
+                  By creating an account, you agree to the{' '}
+                  <Link to="/terms" target="_blank" className="font-medium text-foreground underline underline-offset-4">Terms and Conditions</Link> and{' '}
+                  <Link to="/privacy" target="_blank" className="font-medium text-foreground underline underline-offset-4">Privacy Policy</Link>.
+                </p>
+              )}
             </form>
           </CardContent>
         </Card>

@@ -1,4 +1,4 @@
-import { Router, type Response } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
@@ -12,9 +12,13 @@ import {
 import { voucherPdf } from '../services/pdf.js';
 import { registerWorkbook, vouchersWorkbook } from '../services/excel.js';
 import archiver from 'archiver';
+import { notifyVoucherStatus } from '../services/notifications.js';
 import { fileSlug } from '../services/companyService.js';
 
 const router = Router();
+
+/** Who did it, for notifications. */
+const actorOf = (req: Request) => ({ id: req.user!.id, name: req.user!.name, companyId: req.user!.companyId });
 
 const emptyToUndef = (v: unknown) => (v === '' ? undefined : v);
 const listQuery = z.object({
@@ -128,15 +132,17 @@ router.post('/groups/:group/status', async (req, res) => {
   if (!rule.roles.includes(req.user!.role)) throw new HttpError(403, `Your role (${req.user!.role.toLowerCase()}) cannot ${action} vouchers`);
   const list = await prisma.voucher.findMany({ where: { ...groupWhere(cid(req), String(req.params.group)), status: rule.from }, select: { id: true, number: true }, orderBy: { number: 'asc' }, take: 5000 });
   let done = 0;
+  const changed: { id: string; number: number; createdById: string }[] = [];
   const failed: { number: number; reason: string }[] = [];
   for (const v of list) {
     try {
-      await changeStatus(v.id, action, req.user!);
+      changed.push(await changeStatus(v.id, action, req.user!));
       done++;
     } catch (err) {
       failed.push({ number: v.number, reason: err instanceof Error ? err.message : 'Failed' });
     }
   }
+  await notifyVoucherStatus(actorOf(req), action, changed).catch((e) => console.error('notify failed', e));
   res.json({ done, failed: failed.length, examples: failed.slice(0, 5) });
 });
 
@@ -205,15 +211,17 @@ router.post('/status', async (req, res) => {
     .parse(req.body);
   const list = await prisma.voucher.findMany({ where: { id: { in: ids }, companyId: cid(req) }, select: { id: true, number: true }, orderBy: { number: 'asc' } });
   let done = 0;
+  const changed: { id: string; number: number; createdById: string }[] = [];
   const failed: { number: number; reason: string }[] = [];
   for (const v of list) {
     try {
-      await changeStatus(v.id, action, req.user!, note);
+      changed.push(await changeStatus(v.id, action, req.user!, note));
       done++;
     } catch (err) {
       failed.push({ number: v.number, reason: err instanceof Error ? err.message : 'Failed' });
     }
   }
+  await notifyVoucherStatus(actorOf(req), action, changed, note).catch((e) => console.error('notify failed', e));
   res.json({ done, failed: failed.length, examples: failed.slice(0, 5) });
 });
 
@@ -221,7 +229,9 @@ router.post('/:id/status', async (req, res) => {
   const { action, note } = z
     .object({ action: z.enum(['submit', 'approve', 'reject', 'pay', 'void', 'reopen']), note: z.string().trim().max(500).optional() })
     .parse(req.body);
-  res.json(serialize(await changeStatus(String(req.params.id), action, req.user!, note)));
+  const updated = await changeStatus(String(req.params.id), action, req.user!, note);
+  await notifyVoucherStatus(actorOf(req), action, [updated], note).catch((e) => console.error('notify failed', e));
+  res.json(serialize(updated));
 });
 
 router.delete('/:id', requireRole('ACCOUNTANT'), async (req, res) => {

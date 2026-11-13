@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import ChangePasswordDialog from './ChangePasswordDialog'
+import NotificationBell from './NotificationBell'
 
 type Item = { to: string; label: string; icon: typeof LayoutDashboard; show: boolean }
 
@@ -273,6 +274,7 @@ export default function AppLayout() {
           <div className="min-w-0 shrink-0 text-sm font-medium">{title}</div>
           <div className="flex flex-1 justify-center px-2"><GlobalSearch /></div>
           <div className="flex items-center gap-2">
+            <NotificationBell />
             <ContextAction />
           </div>
         </header>

@@ -113,7 +113,10 @@ export default function SiteFooter({ onHome = false, tone = 'blue' }: { onHome?:
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-6 pb-24 text-[13px] text-white/55 sm:flex-row sm:px-6 sm:pb-6">
           <span>© {new Date().getFullYear()} Vouchify. All rights reserved.</span>
-          <span>Journal Voucher &amp; Payment Application</span>
+          <nav aria-label="Legal" className="flex items-center gap-5">
+            <Link to="/privacy" className="hover:text-white">Privacy Policy</Link>
+            <Link to="/terms" className="hover:text-white">Terms and Conditions</Link>
+          </nav>
         </div>
       </div>
     </footer>
