@@ -12,6 +12,7 @@ import { companyPublic, newJoinCode, normalizeJoinCode, publicUser } from '../se
 import { checkPassword, notRemoved, removeUser } from '../services/accountRemoval.js';
 import { sendMail } from '../services/mail.js';
 import { notifyMemberJoined } from '../services/notifications.js';
+import { audit, isFounderEmail, track } from '../lib/platform.js';
 
 const router = Router();
 
@@ -43,7 +44,9 @@ async function companyByCode(code: string) {
 }
 
 async function session(userId: string) {
-  const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { ...publicUser, company: { select: companyPublic } } });
+  const found = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { ...publicUser, company: { select: companyPublic } } });
+  // isFounder only decides whether the app shows the founder workspace link; the server checks again on every founder request
+  const user = { ...found, isFounder: isFounderEmail(found.email) };
   return { token: signToken(user), user };
 }
 
@@ -79,6 +82,8 @@ async function createAccount(a: NewAccount) {
       data: { ...a.company, joinCode: newJoinCode(), users: { create: { ...person, role: 'ADMIN' } } },
       include: { users: { select: { id: true } } },
     });
+    track('sign_up', { id: created.users[0].id, companyId: created.id });
+    await audit({ action: 'company.registered', actor: { id: created.users[0].id, name: a.name }, company: created, details: `${a.email} created the company` });
     return created.users[0].id;
   }
   const company = await companyByCode(a.joinCode);
@@ -90,6 +95,8 @@ async function createAccount(a: NewAccount) {
     { isolationLevel: 'Serializable' },
   );
   await notifyMemberJoined(company.id, created).catch((e) => console.error('notify failed', e));
+  track('sign_up', { id: created.id, companyId: company.id });
+  await audit({ action: 'user.registered', actor: created, company, target: created, details: `${created.email} joined as ${created.role}` });
   return created.id;
 }
 
@@ -151,6 +158,7 @@ router.post('/google', async (req, res) => {
   const existing = await prisma.user.findUnique({ where: { email }, include: { company: true } });
   if (existing) {
     assertCanSignIn(existing);
+    track('sign_in', { id: existing.id, companyId: existing.companyId });
     return res.json(await session(existing.id));
   }
   if (!body.mode) return res.json({ needsSignup: true, name, email });
@@ -211,6 +219,7 @@ router.post('/login', async (req, res) => {
   const user = await prisma.user.findUnique({ where: { email }, include: { company: true } });
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) throw new HttpError(401, 'Wrong email or password');
   assertCanSignIn(user);
+  track('sign_in', { id: user.id, companyId: user.companyId });
   res.json(await session(user.id));
 });
 
@@ -231,7 +240,36 @@ router.delete('/me', requireAuth, async (req, res) => {
   await checkPassword(req.user!.id, password);
   const others = await prisma.user.count({ where: { companyId: req.user!.companyId, id: { not: req.user!.id }, active: true, ...notRemoved } });
   if (!others) throw new HttpError(400, 'You are the only member of this company. Delete the company instead (Settings → Company → Delete company).');
-  res.json({ removed: await removeUser(req.user!.companyId, req.user!.id) });
+  const removed = await removeUser(req.user!.companyId, req.user!.id);
+  await audit({ action: 'user.closed_account', actor: req.user!, company: { id: req.user!.companyId, name: req.user!.companyName }, target: req.user!, details: `Account ${removed}` });
+  res.json({ removed });
+});
+
+/* ---------- Founder account for the admin site ---------- */
+// Creates the founder's account from the admin site (or sets a new password on an existing one).
+// Needs an email listed in FOUNDER_EMAILS AND the secret FOUNDER_SETUP_CODE from the server settings,
+// so nobody else can claim a founder email. The account gets its own "Vouchify" company.
+router.post('/founder-register', async (req, res) => {
+  const body = z.object({ name: account.name, email: account.email, password: account.password, setupCode: z.string().trim().min(1, 'Enter the setup code') }).parse(req.body);
+  if (!env.founderSetupCode) throw new HttpError(501, 'Founder sign-up is not switched on. Set FOUNDER_SETUP_CODE on the server.');
+  const given = Buffer.from(body.setupCode), expected = Buffer.from(env.founderSetupCode);
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) throw new HttpError(403, 'The setup code is not correct');
+  if (!isFounderEmail(body.email)) throw new HttpError(403, 'This email is not on the founder list (FOUNDER_EMAILS)');
+  const passwordHash = await bcrypt.hash(body.password, 12);
+  const existing = await prisma.user.findUnique({ where: { email: body.email }, include: { company: true } });
+  if (existing) {
+    assertCanSignIn(existing);
+    await prisma.user.update({ where: { id: existing.id }, data: { passwordHash } });
+    await audit({ action: 'founder.password_set', actor: existing, company: existing.company, target: existing, details: `${existing.email} set a new password from the admin site` });
+    return res.json(await session(existing.id));
+  }
+  const company = await prisma.company.create({
+    data: { name: 'Vouchify', joinCode: newJoinCode(), users: { create: { name: body.name, email: body.email, passwordHash, role: 'ADMIN' } } },
+    include: { users: { select: { id: true, name: true } } },
+  });
+  const user = company.users[0];
+  await audit({ action: 'founder.registered', actor: user, company, target: user, details: `${body.email} created a founder account` });
+  res.status(201).json(await session(user.id));
 });
 
 router.post('/change-password', requireAuth, async (req, res) => {

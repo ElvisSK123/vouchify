@@ -62,6 +62,9 @@ model Company {
   accounts Account[]
   vouchers Voucher[]
   uploads  Upload[]
+  subscriptions Subscription[]
+  payments      Payment[]
+  usageEvents   UsageEvent[]
 }
 
 /// One Excel or CSV file uploaded to Excel to Voucher: the file, what was read from it, and the vouchers saved from it.
@@ -105,6 +108,8 @@ model User {
   active       Boolean  @default(true)
   /// Send notification emails (when email is set up on the server)
   emailNotifications Boolean @default(true)
+  /// Last time this person used the app (updated at most every few minutes)
+  lastActiveAt DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -254,4 +259,161 @@ model Notification {
 
   @@index([userId, readAt, createdAt])
   @@index([companyId])
+}
+
+/* ------------------------------------------------------------------ Founder workspace */
+
+enum BillingCycle {
+  MONTHLY
+  YEARLY
+  CUSTOM
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentMethod {
+  BANK_TRANSFER
+  MTN_MOMO
+  AIRTEL_MONEY
+  CARD
+  CASH
+  OTHER
+}
+
+/// A Vouchify price plan. Editing a plan never changes existing subscriptions: they keep their own price.
+model Plan {
+  id           String   @id @default(cuid())
+  code         String   @unique
+  name         String
+  description  String?
+  /// RWF; null = custom price
+  monthlyPrice Int?
+  annualPrice  Int?
+  currency     String   @default("RWF")
+  /// null = unlimited
+  voucherLimit Int?
+  userLimit    Int?
+  features     String[]
+  active       Boolean  @default(true)
+  sortOrder    Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  subscriptions Subscription[]
+}
+
+/// A company's subscription. Plan name and amount are copied in, so later plan edits do not change it.
+model Subscription {
+  id           String             @id @default(cuid())
+  companyId    String?
+  company      Company?           @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  companyName  String
+  planId       String?
+  plan         Plan?              @relation(fields: [planId], references: [id], onDelete: SetNull)
+  planName     String
+  billingCycle BillingCycle       @default(MONTHLY)
+  /// Amount per billing cycle (RWF)
+  amount       Int
+  currency     String             @default("RWF")
+  status       SubscriptionStatus @default(ACTIVE)
+  startDate    DateTime
+  renewalDate  DateTime?
+  /// Set when it is cancelled or expires
+  endedAt      DateTime?
+  notes        String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  payments Payment[]
+
+  @@index([companyId])
+  @@index([status])
+}
+
+/// A payment from a customer. Only PAID payments count as revenue received.
+model Payment {
+  id             String        @id @default(cuid())
+  /// Bank reference, mobile money transaction ID or receipt number
+  reference      String
+  companyId      String?
+  company        Company?      @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  companyName    String
+  subscriptionId String?
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  planName       String?
+  method         PaymentMethod @default(BANK_TRANSFER)
+  amount         Int
+  currency       String        @default("RWF")
+  status         PaymentStatus @default(PENDING)
+  /// When the money was confirmed received
+  paidAt         DateTime?
+  refundedAt     DateTime?
+  /// Who confirmed it, e.g. "Bank statement checked"
+  verification   String?
+  notes          String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([status, paidAt])
+  @@index([companyId])
+}
+
+/// One use of a feature (upload, PDF download, ZIP export...). No file contents or amounts are stored.
+model UsageEvent {
+  id        String   @id @default(cuid())
+  type      String
+  ok        Boolean  @default(true)
+  companyId String?
+  company   Company? @relation(fields: [companyId], references: [id], onDelete: SetNull)
+  userId    String?
+  createdAt DateTime @default(now())
+
+  @@index([type, createdAt])
+  @@index([companyId, createdAt])
+  @@index([createdAt])
+}
+
+/// Platform-wide history: sign-ups, suspensions, plan and payment changes, founder actions. Append-only.
+model PlatformAuditLog {
+  id          String   @id @default(cuid())
+  action      String
+  actorId     String?
+  actorName   String?
+  companyId   String?
+  companyName String?
+  targetId    String?
+  targetName  String?
+  details     String?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([action])
+}
+
+/// A server error, recorded so the founder can see and resolve it.
+model SystemError {
+  id         String    @id @default(cuid())
+  type       String
+  message    String
+  feature    String?
+  path       String?
+  severity   String    @default("high")
+  resolved   Boolean   @default(false)
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([createdAt])
 }

@@ -4,11 +4,13 @@
   "description": "STECOL Journal Voucher & Payment Application system",
   "scripts": {
     "install:all": "npm install && npm --prefix server install && npm --prefix client install",
-    "dev": "concurrently -n api,web -c blue,green \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "dev": "concurrently -n api,web,admin -c blue,green,magenta \"npm --prefix server run dev\" \"npm --prefix client run dev\" \"npm --prefix admin run dev\"",
     "build": "npm --prefix server run build && npm --prefix client run build",
     "start": "npm --prefix server start",
     "db:push": "npm --prefix server run db:push",
-    "db:seed": "npm --prefix server run db:seed"
+    "db:seed": "npm --prefix server run db:seed",
+    "dev:admin": "npm --prefix admin run dev",
+    "build:admin": "npm --prefix admin run build"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"

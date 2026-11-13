@@ -21,6 +21,12 @@ export const env = {
   /** Password-reset emails through Resend (free tier). Empty = "Forgot password" asks you to contact an administrator. */
   resendApiKey: process.env.RESEND_API_KEY ?? '',
   mailFrom: process.env.MAIL_FROM ?? 'Vouchify <onboarding@resend.dev>',
+  /** Address of the separate founder admin site (Vouchify Admin). Allowed to call the API from the browser. */
+  adminUrl: (process.env.ADMIN_URL ?? 'http://localhost:5175').replace(/\/$/, ''),
+  /** Emails of the Vouchify founders (comma separated). Only these accounts can use the admin site. */
+  founderEmails: (process.env.FOUNDER_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
+  /** Secret code needed to create a founder account on the admin site. Empty = founder sign-up switched off. */
+  founderSetupCode: process.env.FOUNDER_SETUP_CODE ?? '',
 };
 
 function jwtSecret(): string {

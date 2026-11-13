@@ -5,6 +5,7 @@ import { prisma } from '../lib/prisma.js';
 import { HttpError, notFound } from '../lib/http.js';
 import { cid, requireRole } from '../middleware/auth.js';
 import { checkPassword, notRemoved, removeUser } from '../services/accountRemoval.js';
+import { audit } from '../lib/platform.js';
 
 const router = Router();
 router.use(requireRole('ADMIN'));
@@ -47,7 +48,10 @@ router.delete('/:id', async (req, res) => {
   const id = String(req.params.id);
   if (id === req.user!.id) throw new HttpError(400, 'To remove your own account, use Settings → Delete my account');
   await checkPassword(req.user!.id, password);
-  res.json({ removed: await removeUser(cid(req), id) });
+  const target = await prisma.user.findFirst({ where: { id, companyId: cid(req) }, select: { id: true, name: true } });
+  const removed = await removeUser(cid(req), id);
+  await audit({ action: 'user.removed', actor: req.user!, company: { id: cid(req), name: req.user!.companyName }, target, details: `Removed by a company administrator (${removed})` });
+  res.json({ removed });
 });
 
 export default router;

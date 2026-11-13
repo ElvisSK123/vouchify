@@ -1,4 +1,4 @@
-# Render blueprint: one web service that serves the API and the React app.
+# Render blueprint: the web service (API + customer app) and the founder admin site at its own address.
 # The database is on Neon (free); paste its connection string as DATABASE_URL when Render asks.
 services:
   - type: web
@@ -8,6 +8,8 @@ services:
     region: frankfurt     # closest Render region to Rwanda
     branch: main
     healthCheckPath: /api/health
+    buildFilter:
+      ignoredPaths: ["admin/**"]   # admin-site changes do not rebuild the main app
     buildCommand: >-
       npm ci --include=dev &&
       npm --prefix server ci --include=dev &&
@@ -35,3 +37,43 @@ services:
         sync: false         # from resend.com (optional)
       - key: MAIL_FROM
         sync: false         # e.g. Vouchify <no-reply@yourdomain.com> (optional)
+      - key: FOUNDER_EMAILS
+        sync: false         # emails allowed into the founder admin site, comma separated
+      - key: FOUNDER_SETUP_CODE
+        generateValue: true # secret code for "Create account" on the admin site; copy it from Render's Environment tab
+      - key: ADMIN_URL      # address of the founder admin site below (update if Render gives it another name)
+        value: https://vouchify-admin.onrender.com
+
+  # Vouchify Admin: the founder's private site, a separate static site with its own address.
+  # Only accounts in FOUNDER_EMAILS can sign in; the API checks it on every request.
+  - type: web
+    name: vouchify-admin
+    runtime: static
+    rootDir: admin
+    branch: main
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    pullRequestPreviewsEnabled: false
+    buildFilter:
+      paths: ["admin/**"]
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: VITE_API_URL
+        value: https://vouchify-8tbo.onrender.com/api
+      - key: VITE_APP_URL
+        value: https://vouchify-8tbo.onrender.com
+    routes:
+      - type: rewrite        # every page loads the app, which shows the right screen
+        source: /*
+        destination: /index.html
+    headers:
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex, nofollow
+      - path: /*
+        name: Referrer-Policy
+        value: no-referrer

@@ -5,6 +5,7 @@ import { cid, requireRole } from '../middleware/auth.js';
 import { companyPublic, newJoinCode } from '../services/companyService.js';
 import { companyFields } from './auth.js';
 import { z } from 'zod';
+import { audit } from '../lib/platform.js';
 import { checkPassword, deleteCompany, notRemoved } from '../services/accountRemoval.js';
 
 const router = Router();
@@ -40,6 +41,7 @@ router.delete('/', requireRole('ADMIN'), async (req, res) => {
   if (norm(confirmName) !== norm(req.user!.companyName)) throw new HttpError(400, 'Type the company name exactly to confirm');
   await checkPassword(req.user!.id, password);
   await deleteCompany(cid(req));
+  await audit({ action: 'company.deleted', actor: req.user!, company: { id: cid(req), name: req.user!.companyName }, details: 'Deleted by its administrator' });
   res.json({ deleted: true });
 });
 

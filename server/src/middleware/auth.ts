@@ -44,6 +44,10 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
     if (!user.companyId || !user.company) return next(new HttpError(403, 'This account is not linked to a company'));
     if (!user.company.active) return next(new HttpError(403, 'This company has been disabled'));
     req.user = { id: user.id, name: user.name, email: user.email, role: user.role, companyId: user.companyId, companyName: user.company.name };
+    // "Last active" for the founder dashboard, written at most every 5 minutes per person
+    if (!user.lastActiveAt || Date.now() - user.lastActiveAt.getTime() > 5 * 60 * 1000) {
+      prisma.user.update({ where: { id: user.id }, data: { lastActiveAt: new Date() } }).catch(() => {});
+    }
     next();
   } catch (err) {
     next(err);
