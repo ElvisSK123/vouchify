@@ -1,11 +1,24 @@
 import { Link } from 'react-router-dom'
-import { Phone, ReceiptText } from 'lucide-react'
+import { Mail, Phone, ReceiptText } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { InstagramLogo, LinkedInLogo, XLogo } from '@/components/about/AboutVisuals'
 
 /** Contact details shown on the public pages. */
 export const CONTACT = {
   phone: '+250787932359',
   phoneDisplay: '+250 787 932 359',
+  email: 'team@vouchify.today',
 }
+
+/**
+ * Social profiles. An icon only appears once its address is filled in,
+ * so the footer never links to a profile that does not exist.
+ */
+export const SOCIAL: { label: string; url: string; Icon: typeof XLogo }[] = [
+  { label: 'Vouchify on X', url: '', Icon: XLogo },
+  { label: 'Vouchify on Instagram', url: '', Icon: InstagramLogo },
+  { label: 'Vouchify on LinkedIn', url: '', Icon: LinkedInLogo },
+]
 
 type FooterLink = { label: string; to: string; anchor?: boolean }
 
@@ -31,22 +44,35 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
 ]
 
 /**
- * Footer for the public pages: brand and one-line description, link columns, and contact.
+ * Footer for the public pages: brand, description and social icons, link columns, and contact.
+ * tone "blue" sits on the blue home page; "navy" closes the light About page.
  * On the home page the Explore links scroll to their section; elsewhere they open the home page at it.
  */
-export default function SiteFooter({ onHome = false }: { onHome?: boolean }) {
+export default function SiteFooter({ onHome = false, tone = 'blue' }: { onHome?: boolean; tone?: 'blue' | 'navy' }) {
   const linkClass = 'text-[14px] text-white/70 transition-colors hover:text-white focus-visible:text-white focus-visible:outline-none'
+  const socials = SOCIAL.filter((s) => s.url)
   return (
-    <footer className="border-t border-white/10">
+    <footer className={cn('text-white', tone === 'navy' ? 'bg-[#142238]' : 'border-t border-white/10')}>
       <div className="mx-auto grid max-w-6xl gap-10 px-4 pt-14 pb-10 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.4fr_1fr_1fr_1fr] lg:gap-8">
         <div>
           <Link to="/" className="inline-flex items-center gap-2.5" aria-label="Vouchify home">
-            <span className="flex size-8 items-center justify-center rounded-lg bg-white text-[#184f90]"><ReceiptText className="size-[18px]" /></span>
+            <span className={cn('flex size-8 items-center justify-center rounded-lg bg-white', tone === 'navy' ? 'text-[#142238]' : 'text-[#184f90]')}><ReceiptText className="size-[18px]" /></span>
             <span className="text-[17px] tracking-tight text-white"><b className="font-semibold">vouch</b><span className="font-light">ify</span></span>
           </Link>
           <p className="mt-5 max-w-xs text-[14px] leading-relaxed text-white/70">
             Turn your company&apos;s spreadsheets into organised, balanced and ready-to-sign journal vouchers, all in one place.
           </p>
+          {socials.length > 0 && (
+            <ul className="mt-6 flex items-center gap-5">
+              {socials.map(({ label, url, Icon }) => (
+                <li key={label}>
+                  <a href={url} target="_blank" rel="noopener noreferrer" aria-label={label} className="text-white/70 transition-colors hover:text-white">
+                    <Icon className="size-5" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
         {COLUMNS.map((col) => (
@@ -68,8 +94,13 @@ export default function SiteFooter({ onHome = false }: { onHome?: boolean }) {
           <h2 className="text-[14px] font-semibold text-white">Contact</h2>
           <ul className="mt-5 grid gap-3.5">
             <li>
+              <a href={`mailto:${CONTACT.email}`} className={`${linkClass} inline-flex items-center gap-2 break-all`}>
+                <Mail className="size-3.5 shrink-0" /> {CONTACT.email}
+              </a>
+            </li>
+            <li>
               <a href={`tel:${CONTACT.phone}`} className={`${linkClass} inline-flex items-center gap-2 tabular-nums`}>
-                <Phone className="size-3.5" /> {CONTACT.phoneDisplay}
+                <Phone className="size-3.5 shrink-0" /> {CONTACT.phoneDisplay}
               </a>
             </li>
             <li className="text-[14px] text-white/70">Kigali, Rwanda</li>
