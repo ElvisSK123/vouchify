@@ -49,8 +49,8 @@ export function batchVoucherPdf(v: BatchVoucher, companyName: string): Promise<B
     };
 
     let y = M;
-    // Running number in the upper right corner
-    if (v.no) doc.fillColor(INK).font('B').fontSize(11).text(`No. ${v.no}`, M, y - 14, { width: W, align: 'right', lineBreak: false });
+    // Voucher number (Order Nr) in the upper right corner
+    if (v.no) doc.fillColor(INK).font('R').fontSize(9).text(String(v.no), M, y - 14, { width: W, align: 'right', lineBreak: false });
     doc.fillColor(INK).font('B').fontSize(full ? 15 : 17).text(englishOnly(companyName), M, y, { width: W, align: 'center' });
     y += full ? 20 : 24;
     doc.font('B').fontSize(full ? 10.5 : 11.5).text(L('Journal Voucher and Payment Application', '记账凭证及付款申请单'), M, y, { width: W, align: 'center' });

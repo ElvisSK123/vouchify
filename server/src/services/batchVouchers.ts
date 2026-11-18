@@ -32,7 +32,7 @@ const MATCHERS: [Field, (h: string) => boolean][] = [
   ['credit', (h) => /^(c|cr|credit|credit amount)$/.test(h)],
   ['project', (h) => /^project/.test(h)],
   ['currency', (h) => /^(currency|ccy)$/.test(h)],
-  ['nr', (h) => /^(nr|no|n|number|#)$/.test(h)],
+  ['nr', (h) => /^(order )?(nr|no|n|number|#)$/.test(h)],
 ];
 
 const REQUIRED: [Field, string][] = [['ref', 'REF VOUCHER'], ['date', 'DATE'], ['debit', 'Debit'], ['credit', 'Credit']];
@@ -431,9 +431,13 @@ export function parseBatchWorkbook(buffer: Buffer, file: string, overrides?: Ove
   for (const list of groups.values()) perRef.set(list[0].ref, (perRef.get(list[0].ref) ?? 0) + 1);
 
   const usedNames = new Set<string>();
+  const orderNos: (number | null)[] = [];
   let balancedOneSided = 0;
   for (const [key, list] of groups) {
     const first = list[0];
+    const orderNo = Number(first.nr);
+    const hasOrderNo = first.nr !== '' && Number.isInteger(orderNo) && orderNo > 0 && list.every((t) => t.nr === first.nr);
+    orderNos.push(hasOrderNo ? orderNo : null);
     const issues = list.flatMap((t) => t.problems);
     const sharing = perRef.get(first.ref)! - 1;
     if (sharing > 0) {
@@ -493,6 +497,10 @@ export function parseBatchWorkbook(buffer: Buffer, file: string, overrides?: Ove
       fileName: `${fileName}.pdf`,
       description: pick((t) => t.description),
     });
+  }
+  // Number vouchers by the sheet's Order Nr when every voucher has its own; otherwise keep counting 1, 2, 3 ...
+  if (orderNos.length && orderNos.every((n) => n !== null) && new Set(orderNos).size === orderNos.length) {
+    result.vouchers.forEach((v, i) => (v.no = orderNos[i]!));
   }
   result.currency.used = [...new Set(result.vouchers.map((v) => v.currency))];
   if (balancedOneSided) {

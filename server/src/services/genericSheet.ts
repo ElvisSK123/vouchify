@@ -53,7 +53,7 @@ const RULES: [ColumnRole, RegExp, RegExp?][] = [
   ['mode', /\bmode\b|method|payment type|\bpyt\b|付款方式|结算方式|支付方式|moyen de paiement/],
   ['project', /project|\bsite\b|projet|项目/],
   ['currency', /currency|^ccy$|^cur$|devise|币种|货币/],
-  ['nr', /^(nr|no|n|#|sn|s n|sr|sr no|s no|serial|serial no|seq|line|line no|序号|行号|item|n o)$/],
+  ['nr', /^(nr|no|n|#|sn|s n|sr|sr no|s no|serial|serial no|seq|line|line no|序号|行号|item|n o|order nr|order no|order number)$/],
 ];
 
 export const ROLE_LABELS: Record<ColumnRole, string> = {

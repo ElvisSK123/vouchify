@@ -76,7 +76,7 @@ export default function BatchVoucherDocument({ v, company }: { v: BatchVoucher; 
 
   return (
     <div className={`bg-white p-5 leading-snug text-slate-900 sm:p-8 ${full ? 'text-[11px]' : 'text-[12px]'}`}>
-      {v.no > 0 && <div className="-mt-2 text-right text-sm font-bold sm:-mt-4">No. {v.no}</div>}
+      {v.no > 0 && <div className="-mt-2 text-right text-xs font-normal sm:-mt-4">{v.no}</div>}
       <div className="text-center">
         <div className="text-xl font-bold tracking-wide">{en(company)}</div>
         <div className="mt-1 text-sm font-semibold">Journal Voucher and Payment Application</div>
