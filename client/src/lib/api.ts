@@ -1,17 +1,28 @@
 const TOKEN_KEY = 'vouchify.token'
 
+/**
+ * "Keep me signed in" sessions live in localStorage and survive closing the browser.
+ * Other sessions live in sessionStorage and end when the browser (or tab) is closed.
+ */
 export function getToken(): string | null {
   try {
-    return localStorage.getItem(TOKEN_KEY)
+    return localStorage.getItem(TOKEN_KEY) ?? sessionStorage.getItem(TOKEN_KEY)
   } catch {
     return null
   }
 }
 
-export function setToken(token: string | null) {
+/** remember: true = keep after closing, false = this browser session only, undefined = keep where it already is (token renewal). */
+export function setToken(token: string | null, remember?: boolean) {
   try {
-    if (token) localStorage.setItem(TOKEN_KEY, token)
-    else localStorage.removeItem(TOKEN_KEY)
+    if (!token) {
+      localStorage.removeItem(TOKEN_KEY)
+      sessionStorage.removeItem(TOKEN_KEY)
+      return
+    }
+    const keep = remember ?? localStorage.getItem(TOKEN_KEY) !== null
+    ;(keep ? localStorage : sessionStorage).setItem(TOKEN_KEY, token)
+    ;(keep ? sessionStorage : localStorage).removeItem(TOKEN_KEY)
   } catch {
     /* storage unavailable */
   }

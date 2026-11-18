@@ -22,13 +22,14 @@ export interface Session { token: string; user: User }
 interface AuthState {
   user: User | null
   loading: boolean
-  login: (email: string, password: string) => Promise<void>
+  /** remember = "Keep me signed in" (stays signed in after closing the app, for 30 days of inactivity) */
+  login: (email: string, password: string, remember?: boolean) => Promise<void>
   /** Signs in with Google. A new email returns needsSignup and nothing is created until onboarding finishes. */
-  google: (accessToken: string) => Promise<{ user: User } | { needsSignup: true; name: string; email: string }>
+  google: (accessToken: string, remember?: boolean) => Promise<{ user: User } | { needsSignup: true; name: string; email: string }>
   /** Creates the company and its administrator. Returns the session without opening it, so a success screen can show first. */
   createCompanyAccount: (input: NewAccount) => Promise<Session>
   /** Opens a session returned by createCompanyAccount (the app then shows the dashboard). */
-  startSession: (s: Session) => void
+  startSession: (s: Session, remember?: boolean) => void
   /** Re-reads the signed-in user, e.g. after the company profile changed */
   refresh: () => Promise<void>
   logout: () => void
@@ -45,8 +46,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false)
       return
     }
-    api<{ user: User }>('/auth/me')
-      .then((r) => setUser(r.user))
+    api<{ user: User; token?: string }>('/auth/me')
+      .then((r) => {
+        // A remembered session comes back with a fresh 30-day token, so regular users never get logged out
+        if (r.token) setToken(r.token)
+        setUser(r.user)
+      })
       .catch(() => setToken(null))
       .finally(() => setLoading(false))
   }, [])
@@ -57,25 +62,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('vouchify:logout', onLogout)
   }, [])
 
-  const startSession = useCallback((s: Session) => {
-    setToken(s.token)
+  const startSession = useCallback((s: Session, remember = true) => {
+    setToken(s.token, remember)
     setUser(s.user)
   }, [])
 
-  const login = useCallback(async (email: string, password: string) => {
-    startSession(await api<Session>('/auth/login', { body: { email, password } }))
+  const login = useCallback(async (email: string, password: string, remember = true) => {
+    startSession(await api<Session>('/auth/login', { body: { email, password, remember } }), remember)
   }, [startSession])
 
-  const google = useCallback(async (accessToken: string) => {
-    const r = await api<Session | { needsSignup: true; name: string; email: string }>('/auth/google', { body: { accessToken } })
+  const google = useCallback(async (accessToken: string, remember = true) => {
+    const r = await api<Session | { needsSignup: true; name: string; email: string }>('/auth/google', { body: { accessToken, remember } })
     if ('needsSignup' in r) return r
-    startSession(r)
+    startSession(r, remember)
     return { user: r.user }
   }, [startSession])
 
   const createCompanyAccount = useCallback(async (input: NewAccount) => {
-    if (input.via === 'google') return api<Session>('/auth/google', { body: { accessToken: input.accessToken, company: input.company } })
-    return api<Session>('/auth/register', { body: { name: input.name, email: input.email, password: input.password, company: input.company } })
+    // New administrators stay signed in after onboarding
+    if (input.via === 'google') return api<Session>('/auth/google', { body: { accessToken: input.accessToken, company: input.company, remember: true } })
+    return api<Session>('/auth/register', { body: { name: input.name, email: input.email, password: input.password, company: input.company, remember: true } })
   }, [])
 
   const refresh = useCallback(async () => {

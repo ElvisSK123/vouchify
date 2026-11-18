@@ -35,6 +35,8 @@ export default function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
+  // "Keep me signed in": on by default; untick it on a shared computer
+  const [remember, setRemember] = useState(true)
   // A Google account with no Vouchify company yet: it goes through onboarding before the dashboard
   const [googleNew, setGoogleNew] = useState<GoogleIdentity | null>(null)
   const [forgotOpen, setForgotOpen] = useState(false)
@@ -57,7 +59,7 @@ export default function LoginPage() {
   async function onGoogle(accessToken: string) {
     setBusy(true)
     try {
-      const r = await google(accessToken)
+      const r = await google(accessToken, remember)
       // Returning users go straight to the dashboard; new ones set up their company first
       if ('needsSignup' in r) openSignup({ accessToken, name: r.name, email: r.email })
     } catch (err) {
@@ -71,7 +73,7 @@ export default function LoginPage() {
     e.preventDefault()
     setBusy(true)
     try {
-      await login(email, password)
+      await login(email, password, remember)
     } catch (err) {
       toast.error((err as Error).message)
     } finally {
@@ -140,6 +142,11 @@ export default function LoginPage() {
                 </div>
                 <PasswordInput id="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
               </div>
+              <label className="flex items-center gap-2.5 text-sm text-foreground select-none">
+                <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} className="size-4 rounded accent-primary" />
+                Keep me signed in
+                <span className="text-xs text-muted-foreground">(untick on a shared computer)</span>
+              </label>
               <Button type="submit" size="lg" disabled={busy || health.isLoading}>
                 {busy && <Loader2 className="animate-spin" />} Sign in
               </Button>

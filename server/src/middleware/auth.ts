@@ -24,8 +24,24 @@ declare global {
   }
 }
 
-export function signToken(user: { id: string; role: Role }) {
-  return jwt.sign({ sub: user.id, role: user.role }, env.jwtSecret, { expiresIn: env.jwtExpiresIn as jwt.SignOptions['expiresIn'] });
+/** How long a "Keep me signed in" session lasts. It restarts every time the app is opened (see GET /auth/me). */
+export const REMEMBER_FOR = '30d';
+
+/**
+ * remember = true ("Keep me signed in"): 30 days, renewed while the person keeps using the app.
+ * Otherwise the usual JWT_EXPIRES_IN (8 hours), and the app keeps it only until the browser is closed.
+ */
+export function signToken(user: { id: string; role: Role }, remember = false) {
+  return jwt.sign({ sub: user.id, role: user.role, ...(remember ? { rem: 1 } : {}) }, env.jwtSecret, {
+    expiresIn: (remember ? REMEMBER_FOR : env.jwtExpiresIn) as jwt.SignOptions['expiresIn'],
+  });
+}
+
+/** True when the request's own token was a "Keep me signed in" one. */
+export function isRemembered(req: Request) {
+  const header = req.headers.authorization ?? '';
+  const claims = jwt.decode(header.startsWith('Bearer ') ? header.slice(7) : '') as { rem?: number } | null;
+  return claims?.rem === 1;
 }
 
 export async function requireAuth(req: Request, _res: Response, next: NextFunction) {

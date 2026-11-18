@@ -6,7 +6,7 @@ import { OAuth2Client } from 'google-auth-library';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { HttpError } from '../lib/http.js';
-import { requireAuth, signToken } from '../middleware/auth.js';
+import { isRemembered, requireAuth, signToken } from '../middleware/auth.js';
 import { env } from '../lib/env.js';
 import { companyPublic, newJoinCode, publicUser } from '../services/companyService.js';
 import { checkPassword, notRemoved, removeUser } from '../services/accountRemoval.js';
@@ -47,14 +47,17 @@ const onboardingCompany = companyFields.extend({
   currency: z.enum(ONBOARDING_CURRENCIES),
 });
 
-const registerSchema = z.object({ ...account, company: onboardingCompany });
+const registerSchema = z.object({ ...account, company: onboardingCompany, remember: z.boolean().optional().default(true) });
 
-async function session(userId: string) {
+async function session(userId: string, remember = false) {
   const found = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { ...publicUser, company: { select: companyPublic } } });
   // isFounder lets the separate admin site accept this session; the server checks again on every founder request
   const user = { ...found, isFounder: isFounderEmail(found.email) };
-  return { token: signToken(user), user };
+  return { token: signToken(user, remember), user };
 }
+
+/** "Keep me signed in" checkbox; new accounts made with the onboarding wizard are remembered. */
+const rememberField = z.boolean().optional().default(false);
 
 router.get('/status', async (_req, res) => {
   res.json({ companies: await prisma.company.count() });
@@ -86,7 +89,7 @@ async function createAccount(a: NewAccount) {
 router.post('/register', async (req, res) => {
   const body = registerSchema.parse(req.body);
   const passwordHash = await bcrypt.hash(body.password, 12);
-  res.status(201).json(await session(await createAccount({ ...body, passwordHash })));
+  res.status(201).json(await session(await createAccount({ ...body, passwordHash }), body.remember));
 });
 
 /** Refuses sign-in for disabled people or companies. */
@@ -105,6 +108,7 @@ const googleSchema = z.object({
   accessToken: z.string().min(20).optional(),
   /** Company details from the onboarding wizard, sent once a new Google user finishes it */
   company: onboardingCompany.optional(),
+  remember: rememberField,
 }).refine((b) => b.credential || b.accessToken, { message: 'Missing Google sign-in token' });
 
 /** Asks Google who signed in, and checks the sign-in was made for THIS app (not another site's token). */
@@ -142,14 +146,14 @@ router.post('/google', async (req, res) => {
   if (existing) {
     assertCanSignIn(existing);
     track('sign_in', { id: existing.id, companyId: existing.companyId });
-    return res.json(await session(existing.id));
+    return res.json(await session(existing.id, body.remember));
   }
   if (!body.company) return res.json({ needsSignup: true, name, email });
 
   // Google accounts get an unusable random password; "Forgot password" can set a real one later
   const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
   const id = await createAccount({ name, email, passwordHash, company: body.company });
-  res.status(201).json(await session(id));
+  res.status(201).json(await session(id, body.remember));
 });
 
 /* ---------- Forgot password (email through Resend) ---------- */
@@ -196,16 +200,21 @@ function escapeHtml(s: string) {
 }
 
 router.post('/login', async (req, res) => {
-  const { email, password } = z.object({ email: z.string().trim().toLowerCase(), password: z.string() }).parse(req.body);
+  const { email, password, remember } = z.object({ email: z.string().trim().toLowerCase(), password: z.string(), remember: rememberField }).parse(req.body);
   const user = await prisma.user.findUnique({ where: { email }, include: { company: true } });
   if (!user || !(await bcrypt.compare(password, user.passwordHash))) throw new HttpError(401, 'Wrong email or password');
   assertCanSignIn(user);
   track('sign_in', { id: user.id, companyId: user.companyId });
-  res.json(await session(user.id));
+  res.json(await session(user.id, remember));
 });
 
+/**
+ * The signed-in person. For "Keep me signed in" sessions it also returns a fresh 30-day token,
+ * so someone who keeps opening the app is never logged out.
+ */
 router.get('/me', requireAuth, async (req, res) => {
-  res.json({ user: (await session(req.user!.id)).user });
+  const s = await session(req.user!.id, isRemembered(req));
+  res.json(isRemembered(req) ? { user: s.user, token: s.token } : { user: s.user });
 });
 
 router.patch('/me', requireAuth, async (req, res) => {
