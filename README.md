@@ -33,9 +33,6 @@ Journal voucher and payment application for companies: create balanced vouchers,
 - Colleagues **join with the company's join code** (Settings → Company). The first members become administrators, later ones start as Viewers.
 - Roles: **Administrator** (everything), **Accountant** (create, import, submit, pay), **Approver** (approve or reject), **Viewer** (read only).
 
-## Put it online
-
-See **[DEPLOY.md](DEPLOY.md)**: free hosting on Render with a Neon database, Google sign-in, password-reset emails and nightly backups.
 
 ## Useful scripts
 
