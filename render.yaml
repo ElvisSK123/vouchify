@@ -9,7 +9,7 @@ services:
     branch: main
     healthCheckPath: /api/health
     buildFilter:
-      ignoredPaths: ["admin/**"]   # admin-site changes do not rebuild the main app
+      ignoredPaths: ["admin/**", ".github/**"]   # admin-site and backup-workflow changes do not rebuild the main app
     buildCommand: >-
       npm ci --include=dev &&
       npm --prefix server ci --include=dev &&

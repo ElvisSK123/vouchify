@@ -16,24 +16,28 @@ jobs:
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          if [ -z "$DATABASE_URL" ]; then echo "::warning::Add the DATABASE_URL secret to enable backups"; exit 0; fi
+          # Fail (GitHub then emails you) instead of quietly skipping, so a missing secret is noticed
+          if [ -z "$DATABASE_URL" ]; then echo "::error::No backup made: add the DATABASE_URL secret (Settings > Secrets and variables > Actions)"; exit 1; fi
           echo "HAS_DB=1" >> "$GITHUB_ENV"
-      - name: Install PostgreSQL 17 client
+      - name: Install PostgreSQL 18 client (it can back up any older version too)
         if: env.HAS_DB == '1'
         run: |
           sudo install -d /usr/share/postgresql-common/pgdg
           sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
           echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
-          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17
+          sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-18
       - name: Dump the database
         if: env.HAS_DB == '1'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           file="vouchify-$(date -u +%Y-%m-%dT%H-%M)Z.sql.gz"
-          /usr/lib/postgresql/17/bin/pg_dump --no-owner --no-privileges "$DATABASE_URL" | gzip -9 > "$file"
+          set -o pipefail
+          /usr/lib/postgresql/18/bin/pg_dump --no-owner --no-privileges "$DATABASE_URL" | gzip -9 > "$file"
           echo "FILE=$file" >> "$GITHUB_ENV"
           ls -lh "$file"
+          # A real backup of this database is several KB; a tiny file means the dump failed
+          [ "$(stat -c%s "$file")" -gt 2000 ] || { echo "::error::Backup file is suspiciously small"; exit 1; }
       - name: Keep the backup for 30 days
         if: env.HAS_DB == '1'
         uses: actions/upload-artifact@v4
