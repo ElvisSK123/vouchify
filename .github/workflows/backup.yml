@@ -33,7 +33,9 @@ jobs:
         run: |
           file="vouchify-$(date -u +%Y-%m-%dT%H-%M)Z.sql.gz"
           set -o pipefail
-          /usr/lib/postgresql/18/bin/pg_dump --no-owner --no-privileges "$DATABASE_URL" | gzip -9 > "$file"
+          # Accept Neon's "psql 'postgresql://...'" form too, and use the direct (not -pooler) host, which pg_dump needs
+          url=$(printf '%s' "$DATABASE_URL" | sed -E "s/^[[:space:]]*psql[[:space:]]+//; s/^['\"]//; s/['\"][[:space:]]*$//; s/-pooler\./\./")
+          /usr/lib/postgresql/18/bin/pg_dump --no-owner --no-privileges "$url" | gzip -9 > "$file"
           echo "FILE=$file" >> "$GITHUB_ENV"
           ls -lh "$file"
           # A real backup of this database is several KB; a tiny file means the dump failed
