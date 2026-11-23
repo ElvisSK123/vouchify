@@ -4,7 +4,7 @@ services:
   - type: web
     name: vouchify
     runtime: node
-    plan: free            # free plan sleeps after 15 min idle; "starter" ($7/month) stays awake
+    plan: starter         # $7/month, always on (the free plan slept after 15 min idle)
     region: frankfurt     # closest Render region to Rwanda
     branch: main
     healthCheckPath: /api/health
