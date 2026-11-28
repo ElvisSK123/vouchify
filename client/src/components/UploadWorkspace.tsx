@@ -484,7 +484,8 @@ export default function UploadWorkspace({ uploadId, onClose }: { uploadId: strin
             <>
               <DialogHeader>
                 <DialogTitle className="flex flex-wrap items-center gap-2">Voucher No. {preview.no} <span className="font-normal text-muted-foreground">· {preview.ref}</span> <StatusPill status={preview.status} /></DialogTitle>
-                <DialogDescription>{preview.supplier} · {voucherDate(preview)} · Excel row{new Set(preview.entries.map((e) => e.row)).size === 1 ? '' : 's'} {[...new Set(preview.entries.map((e) => e.row))].join(', ')}</DialogDescription>
+                {/* Kept for screen readers only; the voucher below already shows the supplier, date and lines */}
+                <DialogDescription className="sr-only">Preview of voucher {preview.ref} dated {voucherDate(preview)}</DialogDescription>
               </DialogHeader>
               {preview.issues.length > 0 && (
                 <div className="space-y-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
