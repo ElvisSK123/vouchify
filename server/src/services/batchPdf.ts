@@ -15,13 +15,25 @@ export const amountText = (n: number | null) =>
 
 type Cell = { w: number; s: string; bold?: boolean; fill?: boolean; align?: 'left' | 'right' | 'center' };
 
-export function batchVoucherPdf(v: BatchVoucher, companyName: string): Promise<Buffer> {
+/**
+ * A voucher that only just overflows one page (e.g. the Total row alone on page 2) is printed slightly
+ * tighter so it stays on one page. Longer vouchers keep the normal size and continue on more pages.
+ */
+export async function batchVoucherPdf(v: BatchVoucher, companyName: string): Promise<Buffer> {
+  const normal = await renderBatchVoucherPdf(v, companyName, false);
+  if (normal.pages === 1) return normal.buffer;
+  const compact = await renderBatchVoucherPdf(v, companyName, true);
+  return compact.pages === 1 ? compact.buffer : normal.buffer;
+}
+
+function renderBatchVoucherPdf(v: BatchVoucher, companyName: string, compact: boolean): Promise<{ buffer: Buffer; pages: number }> {
   return new Promise((resolve, reject) => {
+    let pages = 1;
     const full = (v.details?.length ?? 0) > 0 || (v.lineColumns?.length ?? 0) > 0;
     const doc = new PDFDocument({ size: 'A4', layout: full ? 'landscape' : 'portrait', margin: M, bufferPages: true, info: { Title: v.no ? `Voucher No. ${v.no} (${v.ref})` : `Voucher ${v.ref}`, Author: companyName } });
     const chunks: Buffer[] = [];
     doc.on('data', (c: Buffer) => chunks.push(c));
-    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('end', () => resolve({ buffer: Buffer.concat(chunks), pages }));
     doc.on('error', reject);
 
     const cjk = setupFonts(doc);
@@ -30,11 +42,11 @@ export function batchVoucherPdf(v: BatchVoucher, companyName: string): Promise<B
     void cjk;
     const W = doc.page.width - M * 2;
     const bottom = doc.page.height - M - 18;
-    const size = full ? 7.5 : 8.5;
-    const pad = full ? 4 : 5;
+    const size = full ? 7.5 : compact ? 7.8 : 8.5;
+    const pad = full ? 4 : compact ? 3.5 : 5;
 
     const height = (c: Cell) => doc.font(c.bold ? 'B' : 'R').fontSize(size).heightOfString(englishOnly(c.s) || ' ', { width: c.w - pad * 2 }) + pad * 2;
-    const drawRow = (y: number, cells: Cell[], minH = full ? 17 : 20) => {
+    const drawRow = (y: number, cells: Cell[], minH = full || compact ? 17 : 20) => {
       const h = Math.max(minH, ...cells.map(height));
       let x = M;
       for (const c of cells) {
@@ -157,6 +169,7 @@ export function batchVoucherPdf(v: BatchVoucher, companyName: string): Promise<B
     }
 
     const range = doc.bufferedPageRange();
+    pages = range.count;
     for (let i = 0; i < range.count; i++) {
       doc.switchToPage(range.start + i);
       const keep = doc.page.margins.bottom;

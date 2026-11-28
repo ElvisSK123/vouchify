@@ -500,7 +500,8 @@ export function parseBatchWorkbook(buffer: Buffer, file: string, overrides?: Ove
       ref: first.ref,
       date: first.date,
       rawDate: first.rawDate,
-      supplier: multiSupplier ? `Various suppliers (${suppliers.length})` : [...list].sort((a, b) => a.supplierRank - b.supplierRank).find((t) => t.supplier)?.supplier ?? '',
+      // Several suppliers: list them all (each line's narration still says which supplier it is for)
+      supplier: multiSupplier ? suppliers.join(', ') :[...list].sort((a, b) => a.supplierRank - b.supplierRank).find((t) => t.supplier)?.supplier ?? '',
       paymentMode: paymentModeLabel(modeRaw) ?? modeRaw,
       paymentModeRaw: modeRaw,
       project: pick((t) => t.project),
