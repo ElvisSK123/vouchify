@@ -420,11 +420,28 @@ export function parseBatchWorkbook(buffer: Buffer, file: string, overrides?: Ove
     return result;
   }
 
-  const groups = new Map<string, Txn[]>();
-  for (const t of txns) {
-    const list = groups.get(t.groupKey);
+  // One voucher can pay several suppliers: one reference, one date and one balancing credit line
+  // (e.g. a fuel run paid to 7 suppliers). Rows are grouped by reference + date first; that group is
+  // kept whole when it balances as a whole but its per-supplier parts do not. Otherwise each supplier
+  // stays its own voucher, as before (separate vouchers that happen to share a number, or one-sided lists).
+  const push = (m: Map<string, Txn[]>, k: string, t: Txn) => {
+    const list = m.get(k);
     if (list) list.push(t);
-    else groups.set(t.groupKey, [t]);
+    else m.set(k, [t]);
+  };
+  const byRef = new Map<string, Txn[]>();
+  for (const t of txns) push(byRef, t.erp ? t.groupKey : [t.sheet, t.ref, t.date ?? t.rawDate].join('|'), t);
+  const balances = (l: Txn[]) => {
+    const d = round2(l.reduce((s, t) => s + (t.debit ?? 0), 0));
+    const c = round2(l.reduce((s, t) => s + (t.credit ?? 0), 0));
+    return d > 0 && d === c;
+  };
+  const groups = new Map<string, Txn[]>();
+  for (const [refKey, list] of byRef) {
+    const bySupplier = new Map<string, Txn[]>();
+    for (const t of list) push(bySupplier, t.groupKey, t);
+    if (bySupplier.size > 1 && balances(list) && ![...bySupplier.values()].every(balances)) groups.set(refKey, list);
+    else for (const [k, l] of bySupplier) groups.set(k, l);
   }
 
   const perRef = new Map<string, number>();
@@ -438,7 +455,14 @@ export function parseBatchWorkbook(buffer: Buffer, file: string, overrides?: Ove
     const orderNo = Number(first.nr);
     const hasOrderNo = first.nr !== '' && Number.isInteger(orderNo) && orderNo > 0 && list.every((t) => t.nr === first.nr);
     orderNos.push(hasOrderNo ? orderNo : null);
-    const issues = list.flatMap((t) => t.problems);
+    // Several suppliers paid in one voucher: name each one on its own line, and the balancing line
+    // (bank / related party) does not need its own supplier or payment mode
+    const suppliers = [...new Map(list.filter((t) => t.supplier).map((t) => [t.supplier.toUpperCase(), t.supplier])).values()];
+    const multiSupplier = !first.erp && suppliers.length > 1; // ERP exports already pick their main party
+    if (multiSupplier) for (const t of list) if (t.supplier && !t.narration.toUpperCase().includes(t.supplier.toUpperCase())) t.narration = t.narration ? `${t.supplier} · ${t.narration}` : t.supplier;
+    const issues = list
+      .flatMap((t) => t.problems)
+      .filter((p) => !(suppliers.length && p.endsWith(': Missing supplier')) && !(list.some((t) => t.modeRaw) && p.endsWith(': Missing payment mode')));
     const sharing = perRef.get(first.ref)! - 1;
     if (sharing > 0) {
       issues.unshift(`Reference ${first.ref} is also used by ${sharing} other voucher${sharing > 1 ? 's' : ''} with a different date or supplier. Check it is not a duplicate or wrong reference.`);
@@ -476,7 +500,7 @@ export function parseBatchWorkbook(buffer: Buffer, file: string, overrides?: Ove
       ref: first.ref,
       date: first.date,
       rawDate: first.rawDate,
-      supplier: [...list].sort((a, b) => a.supplierRank - b.supplierRank).find((t) => t.supplier)?.supplier ?? '',
+      supplier: multiSupplier ? `Various suppliers (${suppliers.length})` : [...list].sort((a, b) => a.supplierRank - b.supplierRank).find((t) => t.supplier)?.supplier ?? '',
       paymentMode: paymentModeLabel(modeRaw) ?? modeRaw,
       paymentModeRaw: modeRaw,
       project: pick((t) => t.project),
