@@ -51,8 +51,10 @@ export default function BatchVoucherDocument({ v, company }: { v: BatchVoucher; 
     ...details.map((d) => ({ name: d.label, zh: d.zh, value: d.value })),
   ]
 
+  // Several suppliers: no Supplier / Company name box, each line shows its own supplier in the table
+  const perLineSupplier = v.entries.some((e) => e.supplier)
   const supplier: Field[] = [
-    { name: 'Supplier / Company name', zh: '公司名称', value: v.supplier, bold: true },
+    ...(perLineSupplier ? [] : [{ name: 'Supplier / Company name', zh: '公司名称', value: v.supplier, bold: true }]),
     ...(v.description ? [{ name: 'Description', zh: '摘要', value: v.description }] : []),
     ...(v.invoiceNumber ? [{ name: 'Invoice Number', zh: '发票号码', value: v.invoiceNumber }] : []),
     ...(v.bankAccountName ? [{ name: 'Bank Account name', zh: '银行账户名称', value: v.bankAccountName }] : []),
@@ -66,6 +68,8 @@ export default function BatchVoucherDocument({ v, company }: { v: BatchVoucher; 
   const cols: Col[] = [
     { name: 'Code Account', zh: '代码账户', get: (e) => e.code },
     { name: 'Code Name', zh: '代号', get: (e) => e.name },
+    // Vouchers paying several suppliers show each line's supplier in its own column
+    ...(perLineSupplier ? [{ name: 'Supplier / Company name', zh: '公司名称', get: (e: BatchEntry) => e.supplier ?? '' }] : []),
     { name: 'Narration', zh: '摘要', get: (e) => e.narration },
     ...lineColumns.filter((c) => c.align === 'left').map((c) => ({ name: c.label, zh: c.zh, get: (e: BatchEntry) => e.extra?.[c.key] ?? '' })),
     { name: full ? `Debit ${v.currency}` : 'Debit', zh: '借方', right: true, get: (e) => amountText(e.debit) },

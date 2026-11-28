@@ -88,8 +88,10 @@ function renderBatchVoucherPdf(v: BatchVoucher, companyName: string, compact: bo
     }
 
     y += full ? 8 : 12;
+    // Several suppliers: no Supplier / Company name box here, each line shows its own supplier in the table
+    const perLineSupplier = v.entries.some((e) => e.supplier);
     const supplier: [string, string, boolean?][] = [
-      [L('Supplier / Company name', '公司名称'), v.supplier, true],
+      ...(perLineSupplier ? [] : [[L('Supplier / Company name', '公司名称'), v.supplier, true] as [string, string, boolean]]),
       ...(v.description ? [[L('Description', '摘要'), v.description] as [string, string]] : []),
       ...(v.invoiceNumber ? [[L('Invoice Number', '发票号码'), v.invoiceNumber] as [string, string]] : []),
       ...(v.bankAccountName ? [[L('Bank Account name', '银行账户名称'), v.bankAccountName] as [string, string]] : []),
@@ -124,13 +126,16 @@ function renderBatchVoucherPdf(v: BatchVoucher, companyName: string, compact: bo
     const textCols = extra.filter((c) => c.align === 'left');
     const numCols = extra.filter((c) => c.align === 'right');
     type Col = { label: string; weight: number; align: 'left' | 'right'; value: (e: BatchVoucher['entries'][number]) => string };
+    // Vouchers paying several suppliers get a Supplier / Company name column (narrower code columns make room)
+    const bySupplier = !full && perLineSupplier;
     const cols: Col[] = [
-      { label: L('Code Account', '代码账户'), weight: full ? 8 : 16, align: 'left', value: (e) => e.code },
-      { label: L('Code Name', '代号'), weight: full ? 21 : 22, align: 'left', value: (e) => e.name },
-      { label: L('Narration', '摘要'), weight: full ? 20 : 32, align: 'left', value: (e) => e.narration },
+      { label: L('Code Account', '代码账户'), weight: full ? 8 : bySupplier ? 12 : 16, align: 'left', value: (e) => e.code },
+      { label: L('Code Name', '代号'), weight: full ? 21 : bySupplier ? 16 : 22, align: 'left', value: (e) => e.name },
+      ...(bySupplier ? [{ label: L('Supplier / Company name', '公司名称'), weight: 24, align: 'left' as const, value: (e: BatchVoucher['entries'][number]) => e.supplier ?? '' }] : []),
+      { label: L('Narration', '摘要'), weight: full ? 20 : bySupplier ? 22 : 32, align: 'left', value: (e) => e.narration },
       ...textCols.map((c) => ({ label: L(c.label, c.zh), weight: c.weight, align: c.align, value: (e: BatchVoucher['entries'][number]) => e.extra?.[c.key] ?? '' })),
-      { label: L(`Debit${full ? ` ${v.currency}` : ''}`, '借方'), weight: full ? 9 : 15, align: 'right', value: (e) => amountText(e.debit) },
-      { label: L(`Credit${full ? ` ${v.currency}` : ''}`, '贷方'), weight: full ? 9 : 15, align: 'right', value: (e) => amountText(e.credit) },
+      { label: L(`Debit${full ? ` ${v.currency}` : ''}`, '借方'), weight: full ? 9 : bySupplier ? 13 : 15, align: 'right', value: (e) => amountText(e.debit) },
+      { label: L(`Credit${full ? ` ${v.currency}` : ''}`, '贷方'), weight: full ? 9 : bySupplier ? 13 : 15, align: 'right', value: (e) => amountText(e.credit) },
       ...numCols.map((c) => ({ label: L(c.label, c.zh), weight: c.weight, align: c.align, value: (e: BatchVoucher['entries'][number]) => e.extra?.[c.key] ?? '' })),
     ];
     const totalWeight = cols.reduce((s, c) => s + c.weight, 0);

@@ -33,6 +33,7 @@ const entry = z.object({
   debit: z.number().nullable(),
   credit: z.number().nullable(),
   extra: z.record(z.string(), z.string()).optional(),
+  supplier: z.string().max(500).optional(),
 });
 const voucher = z.object({
   key: z.string(),

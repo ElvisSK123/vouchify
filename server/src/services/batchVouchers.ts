@@ -455,11 +455,10 @@ export function parseBatchWorkbook(buffer: Buffer, file: string, overrides?: Ove
     const orderNo = Number(first.nr);
     const hasOrderNo = first.nr !== '' && Number.isInteger(orderNo) && orderNo > 0 && list.every((t) => t.nr === first.nr);
     orderNos.push(hasOrderNo ? orderNo : null);
-    // Several suppliers paid in one voucher: name each one on its own line, and the balancing line
+    // Several suppliers paid in one voucher: each line gets a Supplier / Company name column, and the balancing line
     // (bank / related party) does not need its own supplier or payment mode
     const suppliers = [...new Map(list.filter((t) => t.supplier).map((t) => [t.supplier.toUpperCase(), t.supplier])).values()];
     const multiSupplier = !first.erp && suppliers.length > 1; // ERP exports already pick their main party
-    if (multiSupplier) for (const t of list) if (t.supplier && !t.narration.toUpperCase().includes(t.supplier.toUpperCase())) t.narration = t.narration ? `${t.supplier} · ${t.narration}` : t.supplier;
     const issues = list
       .flatMap((t) => t.problems)
       .filter((p) => !(suppliers.length && p.endsWith(': Missing supplier')) && !(list.some((t) => t.modeRaw) && p.endsWith(': Missing payment mode')));
@@ -509,7 +508,7 @@ export function parseBatchWorkbook(buffer: Buffer, file: string, overrides?: Ove
       bankAccountName: pick((t) => t.bankName),
       bankAccountNumber: pick((t) => t.bankNumber),
       currency,
-      entries: extraView?.entries ?? list.map(({ row, nr, code, name, narration, debit, credit, extra }) => (first.erp ? { row, nr, code, name, narration, debit, credit, extra } : { row, nr, code, name, narration, debit, credit })),
+      entries: extraView?.entries ?? list.map(({ row, nr, code, name, narration, debit, credit, extra, supplier }) => (first.erp ? { row, nr, code, name, narration, debit, credit, extra } : { row, nr, code, name, narration, debit, credit, ...(multiSupplier ? { supplier } : {}) })),
       ...(first.erp ? erpLayout(list) : extraView ? { details: extraView.details, lineColumns: extraView.lineColumns } : { details: [], lineColumns: [] }),
       originalAmount: first.erp ? originalTotals(list) : '',
       totalDebit,

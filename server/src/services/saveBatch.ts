@@ -56,7 +56,8 @@ function toInput(v: BatchVoucher, projectId: string, file: string): VoucherInput
     lines.push({
       accountCode: (e.code || '').slice(0, 50),
       accountName: (e.name || e.code || e.narration || 'Unnamed account').slice(0, 200),
-      narration: clip(e.narration),
+      // Saved vouchers have no per-line supplier field, so a multi-supplier line keeps its supplier in the narration
+      narration: clip(e.supplier ? (e.narration ? `${e.supplier} · ${e.narration}` : e.supplier) : e.narration),
       debit,
       credit,
     });

@@ -9,6 +9,8 @@ export interface BatchEntry {
   debit: number | null
   credit: number | null
   extra?: Record<string, string>
+  /** Set only on vouchers that pay several suppliers: shown in its own "Supplier / Company name" column */
+  supplier?: string
 }
 
 export interface VoucherDetail {
