@@ -73,7 +73,11 @@ export interface RowIssue {
 /** What each column of a sheet was understood as. Sent to the browser so people can correct it. */
 export type ColumnRole =
   | 'ref' | 'date' | 'debit' | 'credit' | 'amount' | 'dc' | 'code' | 'name' | 'narration' | 'supplier'
-  | 'mode' | 'project' | 'invoice' | 'bankName' | 'bankNumber' | 'currency' | 'nr';
+  | 'mode' | 'project' | 'invoice' | 'bankName' | 'bankNumber' | 'currency' | 'nr'
+  /** "Credit account" next to an account column and one amount: each row is a debit line plus a credit line */
+  | 'creditName'
+  /** VAT amount of the row (an invoice register): becomes its own VAT line */
+  | 'vat';
 export type ColumnUse = ColumnRole | 'detail' | 'skip';
 
 export interface SheetColumn {
@@ -103,6 +107,21 @@ export interface BatchResult {
   notes: string[];
   /** Currency used when a row gives none, and the one forced on every voucher (if chosen) */
   currency: { default: string; forced: string | null; used: string[] };
+  /** Decisions the person can make about this file (shown as choices instead of notes); absent when not needed */
+  choices?: Choices;
+}
+
+/** How rows of a sheet without a voucher-number column become vouchers */
+export type Grouping = 'auto' | 'row' | 'date' | 'supplier' | 'all';
+export interface AccountChoice { code: string; name: string }
+
+export interface Choices {
+  /** A sheet has no voucher-number column */
+  grouping?: { value: Grouping; sheets: string[] };
+  /** A sheet has no account column: the account given to its lines (null = use the supplier or description) */
+  lineAccount?: { value: AccountChoice | null; sheets: string[] };
+  /** Balancing lines were added: the account they use (null = "Payment" / "Receipt", to be chosen later) */
+  paidFrom?: { value: AccountChoice | null; count: number };
 }
 
 export interface ParseOptions {
@@ -110,6 +129,9 @@ export interface ParseOptions {
   defaultCurrency?: string;
   /** Print every voucher in this currency, whatever the file says */
   currency?: string;
+  grouping?: Grouping;
+  lineAccount?: AccountChoice | null;
+  paidFrom?: AccountChoice | null;
 }
 
 /** Describes a non-core column carried into the voucher as a detail or extra table column. */
@@ -143,6 +165,8 @@ export interface Txn extends BatchEntry {
   generic?: boolean;
   /** Line added by Vouchify to balance a one-sided voucher */
   synthetic?: boolean;
+  /** From a statement or payment list: the line records one side only, the other side is implied */
+  implied?: boolean;
 }
 
 export const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -164,7 +188,25 @@ export function toIsoDate(v: unknown): string | null {
   if (m) return +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31 ? `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}` : null;
   m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
   if (m && +m[1] > 1990 && +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) return `${m[1]}-${m[2]}-${m[3]}`;
+  // Month names: "09-Jan-2026", "9 January 2026", "Jan 9, 2026", "9 janv. 2026"
+  const iso = (y: string, mo: number | undefined, d: string) =>
+    mo && +d >= 1 && +d <= 31 ? `${y.length === 2 ? `20${y}` : y}-${String(mo).padStart(2, '0')}-${d.padStart(2, '0')}` : null;
+  m = s.match(/^(\d{1,2})[\s/.-]+([a-zéû]{3,10})\.?[\s/.,-]+(\d{4}|\d{2})\b/i);
+  if (m) return iso(m[3], monthNumber(m[2]), m[1]);
+  m = s.match(/^([a-zéû]{3,10})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b/i);
+  if (m) return iso(m[3], monthNumber(m[1]), m[2]);
   return null;
+}
+
+/** "Jan", "January", "janv", "février" -> 1, 2 ... ; unknown words -> undefined */
+function monthNumber(word: string): number | undefined {
+  const w = word.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
+  const months = [
+    ['jan', 'janv'], ['feb', 'fev', 'fevr'], ['mar', 'mars'], ['apr', 'avr'], ['may', 'mai'], ['jun', 'juin'],
+    ['jul', 'juil'], ['aug', 'aou', 'aout'], ['sep', 'sept'], ['oct'], ['nov'], ['dec'],
+  ];
+  const i = months.findIndex((names) => names.some((n) => w.startsWith(n)));
+  return i >= 0 ? i + 1 : undefined;
 }
 
 export function serialToDate(v: unknown, withTime: boolean): string {

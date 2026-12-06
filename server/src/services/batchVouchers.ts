@@ -7,7 +7,7 @@ import {
   fmt, norm, parseAmount, serialToDate, text, toIsoDate,
   rowCurrency, type BatchResult, type ColumnUse, type LineColumn, type ParseOptions, type Txn, type VoucherDetail,
 } from './sheetUtils.js';
-import { balanceOneSided, describeLayout, detectLayout, extraColumns, extraLayout, parseGenericSheet, type Overrides } from './genericSheet.js';
+import { balanceOneSided, describeLayout, detectLayout, extraColumns, extraLayout, isTotalRow, mergeTwoRowHeading, parseGenericSheet, type Overrides } from './genericSheet.js';
 
 export type {
   BatchEntry, BatchResult, BatchStatus, BatchVoucher, LineColumn, RowIssue, SheetLayout, VoucherDetail,
@@ -318,13 +318,15 @@ export function parseBatchWorkbook(buffer: Buffer, file: string, overrides?: Ove
       parseErpSheet(g, erpHeader, sheetName, result, txns);
       return;
     }
+    // "Amount" over "Debit | Credit": read the two heading rows as one
+    mergeTwoRowHeading(g);
     const { row: hr, map } = findHeader(g);
     const missing = REQUIRED.filter(([f]) => map[f] === undefined).map(([, label]) => label);
     if (custom || hr < 0 || missing.length) {
       // Not the standard template (or the user corrected the matching): understand the columns from their headings
       const d = detectLayout(g, custom);
       const hasAmount = !!d && (['debit', 'credit', 'amount'] as const).some((r) => d.roles[r] !== undefined);
-      if (d && hasAmount && parseGenericSheet(g, d, sheetName, result, txns, projectPart(projectAbove(g, d.headerRow)), defaultCurrency)) {
+      if (d && hasAmount && parseGenericSheet(g, d, sheetName, result, txns, projectPart(projectAbove(g, d.headerRow)), defaultCurrency, options)) {
         bestMissing = [];
         result.sheets.push(sheetName);
         result.layouts.push(describeLayout(sheetName, 'generic', g, d));
@@ -356,6 +358,8 @@ export function parseBatchWorkbook(buffer: Buffer, file: string, overrides?: Ove
       const row = g[r] ?? [];
       const fields: Field[] = ['ref', 'date', 'code', 'name', 'supplier', 'details', 'debit', 'credit'];
       if (fields.every((f) => text(get(row, f)) === '')) continue;
+      // "Total" row at the end of the table (a row with a date is real data)
+      if (isTotalRow(row, map.date)) continue;
       const excelRow = r + 1;
       const ref = text(get(row, 'ref'));
       const debit = parseAmount(get(row, 'debit'));
@@ -444,10 +448,16 @@ export function parseBatchWorkbook(buffer: Buffer, file: string, overrides?: Ove
     else for (const [k, l] of bySupplier) groups.set(k, l);
   }
 
+  // Vouchers sharing a number on the same sheet (another sheet, e.g. another month, may restart at 1)
+  const refKey = (t: Txn) => `${t.sheet}|${t.ref}`;
   const perRef = new Map<string, number>();
-  for (const list of groups.values()) perRef.set(list[0].ref, (perRef.get(list[0].ref) ?? 0) + 1);
+  for (const list of groups.values()) perRef.set(refKey(list[0]), (perRef.get(refKey(list[0])) ?? 0) + 1);
+  // Which voucher each Excel row belongs to, to tell a real interleaving from blank rows between lines
+  const rowOwner = new Map<string, string>();
+  for (const [key, list] of groups) for (const t of list) rowOwner.set(`${t.sheet}|${t.row}`, key);
 
   const usedNames = new Set<string>();
+  const cleared = new Set<string>();
   const orderNos: (number | null)[] = [];
   let balancedOneSided = 0;
   for (const [key, list] of groups) {
@@ -459,15 +469,21 @@ export function parseBatchWorkbook(buffer: Buffer, file: string, overrides?: Ove
     // (bank / related party) does not need its own supplier or payment mode
     const suppliers = [...new Map(list.filter((t) => t.supplier).map((t) => [t.supplier.toUpperCase(), t.supplier])).values()];
     const multiSupplier = !first.erp && suppliers.length > 1; // ERP exports already pick their main party
-    const issues = list
-      .flatMap((t) => t.problems)
-      .filter((p) => !(suppliers.length && p.endsWith(': Missing supplier')) && !(list.some((t) => t.modeRaw) && p.endsWith(': Missing payment mode')));
-    const sharing = perRef.get(first.ref)! - 1;
+    // A bank or balancing line without its own supplier or payment mode is normal when another line has one:
+    // such a gap is not a problem, neither on the voucher nor in the "rows to check" list
+    const harmless = (p: string) => (suppliers.length > 0 && p.endsWith(': Missing supplier')) || (list.some((t) => t.modeRaw) && p.endsWith(': Missing payment mode'));
+    for (const t of list) for (const p of t.problems) if (harmless(p)) cleared.add(`${t.sheet}|${t.row}|${p.replace(/^Row \d+: /, '')}`);
+    const issues = list.flatMap((t) => t.problems).filter((p) => !harmless(p));
+    const sharing = perRef.get(refKey(first))! - 1;
     if (sharing > 0) {
       issues.unshift(`Reference ${first.ref} is also used by ${sharing} other voucher${sharing > 1 ? 's' : ''} with a different date or supplier. Check it is not a duplicate or wrong reference.`);
     }
-    const rows = list.map((t) => t.row);
-    if (rows.some((r, i) => i > 0 && r !== rows[i - 1] + 1)) {
+    // One Excel row can give several lines (a VAT line, a credit-account line), so repeated row numbers are fine
+    // and blank rows in between are fine; only another voucher's rows in between are worth a warning
+    const rows = [...new Set(list.map((t) => t.row))];
+    const interleaved = rows.some((r, i) => i > 0 && Array.from({ length: r - rows[i - 1] - 1 }, (_, k) => rows[i - 1] + 1 + k)
+      .some((between) => { const owner = rowOwner.get(`${first.sheet}|${between}`); return owner !== undefined && owner !== key; }));
+    if (interleaved) {
       issues.push(`Rows are not next to each other in the file (rows ${rows.join(', ')}).`);
     }
     const modes = [...new Set(list.map((t) => t.modeRaw).filter(Boolean))];
@@ -475,7 +491,7 @@ export function parseBatchWorkbook(buffer: Buffer, file: string, overrides?: Ove
 
     const pick = (f: (t: Txn) => string) => list.map(f).find(Boolean) ?? '';
     const modeRaw = modes[0] ?? '';
-    const balancing = balanceOneSided(list, paymentModeLabel(modeRaw) ?? modeRaw);
+    const balancing = balanceOneSided(list, paymentModeLabel(modeRaw) ?? modeRaw, options.paidFrom);
     if (balancing) {
       list.push(balancing);
       balancedOneSided++;
@@ -526,11 +542,9 @@ export function parseBatchWorkbook(buffer: Buffer, file: string, overrides?: Ove
   if (orderNos.length && orderNos.every((n) => n !== null) && new Set(orderNos).size === orderNos.length) {
     result.vouchers.forEach((v, i) => (v.no = orderNos[i]!));
   }
+  result.rowIssues = result.rowIssues.filter((i) => !cleared.has(`${i.sheet}|${i.row}|${i.problem}`));
   result.currency.used = [...new Set(result.vouchers.map((v) => v.currency))];
-  if (balancedOneSided) {
-    result.notes.push(
-      `${balancedOneSided} voucher${balancedOneSided === 1 ? '' : 's'} only had one side (for example a list of payments), so a balancing "Payment" line was added to ${balancedOneSided === 1 ? 'it' : 'each'}. Check that line's account before printing.`,
-    );
-  }
+  // Balancing lines were added: offered as a choice of the account paid from (instead of a note)
+  if (balancedOneSided) (result.choices ??= {}).paidFrom = { value: options.paidFrom ?? null, count: balancedOneSided };
   return result;
 }

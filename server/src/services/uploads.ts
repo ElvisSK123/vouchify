@@ -7,7 +7,7 @@ import { prisma } from '../lib/prisma.js';
 import { notFound } from '../lib/http.js';
 import type { AuthUser } from '../middleware/auth.js';
 import { parseBatchWorkbook } from './batchVouchers.js';
-import type { BatchResult } from './sheetUtils.js';
+import type { BatchResult, ParseOptions } from './sheetUtils.js';
 import type { Overrides } from './genericSheet.js';
 
 export function summarize(result: BatchResult) {
@@ -52,10 +52,11 @@ async function ownUpload(id: string, companyId: string) {
 }
 
 /** Reads the stored file again, e.g. with a corrected column matching or a different currency. Vouchers already deleted come back. */
-export async function reparseUpload(id: string, user: AuthUser, mapping?: Overrides, currency?: string) {
+export async function reparseUpload(id: string, user: AuthUser, mapping?: Overrides, currency?: string, choices: Pick<ParseOptions, 'grouping' | 'lineAccount' | 'paidFrom'> = {}) {
   const u = await ownUpload(id, user.companyId);
   if (!u.fileData) throw notFound('The original file');
-  const result = parseBatchWorkbook(Buffer.from(u.fileData), u.fileName, mapping, { defaultCurrency: await companyCurrency(user.companyId), currency });
+  // The choices are kept inside the stored result (result.choices), so the next read starts from them
+  const result = parseBatchWorkbook(Buffer.from(u.fileData), u.fileName, mapping, { defaultCurrency: await companyCurrency(user.companyId), currency, ...choices });
   await prisma.upload.update({
     where: { id },
     data: {

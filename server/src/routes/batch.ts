@@ -66,7 +66,7 @@ const voucher = z.object({
 
 const uses = z.enum([
   'ref', 'date', 'debit', 'credit', 'amount', 'dc', 'code', 'name', 'narration', 'supplier',
-  'mode', 'project', 'invoice', 'bankName', 'bankNumber', 'currency', 'nr', 'detail', 'skip',
+  'mode', 'project', 'invoice', 'bankName', 'bankNumber', 'currency', 'nr', 'creditName', 'vat', 'detail', 'skip',
 ]);
 const mappingSchema = z.record(z.string().max(300), uses).refine((m) => Object.keys(m).length <= 300, 'Too many columns');
 
@@ -122,6 +122,21 @@ function readMapping(raw: unknown) {
     throw new HttpError(400, 'The column matching could not be read');
   }
 }
+const accountChoice = z.object({ code: z.string().trim().max(50), name: z.string().trim().min(1).max(200) }).nullable().optional();
+const choicesSchema = z.object({
+  grouping: z.enum(['auto', 'row', 'date', 'supplier', 'all']).optional(),
+  lineAccount: accountChoice,
+  paidFrom: accountChoice,
+});
+/** Optional `choices`: how to group rows without voucher numbers, the account for lines without one, the account paid from */
+function readChoices(raw: unknown) {
+  if (raw === undefined || raw === null || raw === '') return {};
+  try {
+    return choicesSchema.parse(typeof raw === 'string' ? JSON.parse(raw) : raw);
+  } catch {
+    throw new HttpError(400, 'The choices for this file could not be read');
+  }
+}
 function readCurrency(raw: unknown) {
   if (typeof raw !== 'string' || !raw) return undefined;
   if (!normalizeCurrency(raw)) throw new HttpError(400, `"${raw}" is not a currency code`);
@@ -142,7 +157,7 @@ router.get('/uploads/:id', async (req, res) => {
 });
 
 router.post('/uploads/:id/reparse', async (req, res) => {
-  res.json(await reparseUpload(String(req.params.id), req.user!, readMapping(req.body?.mapping), readCurrency(req.body?.currency)));
+  res.json(await reparseUpload(String(req.params.id), req.user!, readMapping(req.body?.mapping), readCurrency(req.body?.currency), readChoices(req.body?.choices)));
 });
 
 router.post('/uploads/:id/remove', async (req, res) => {

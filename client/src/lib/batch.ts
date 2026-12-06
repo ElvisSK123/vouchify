@@ -67,7 +67,7 @@ export interface RowIssue {
 
 export type ColumnRole =
   | 'ref' | 'date' | 'debit' | 'credit' | 'amount' | 'dc' | 'code' | 'name' | 'narration' | 'supplier'
-  | 'mode' | 'project' | 'invoice' | 'bankName' | 'bankNumber' | 'currency' | 'nr'
+  | 'mode' | 'project' | 'invoice' | 'bankName' | 'bankNumber' | 'currency' | 'nr' | 'creditName' | 'vat'
 export type ColumnUse = ColumnRole | 'detail' | 'skip'
 
 /** What each column can be used as, in the order shown in the matching window. */
@@ -80,6 +80,8 @@ export const COLUMN_USES: { value: ColumnUse; label: string; hint?: string }[] =
   { value: 'dc', label: 'Debit / credit indicator', hint: 'D, Dr, C, Cr, 借, 贷 …' },
   { value: 'code', label: 'Account code' },
   { value: 'name', label: 'Account name' },
+  { value: 'creditName', label: 'Credit account', hint: 'With an Account column and one Amount: each row becomes a debit line and a credit line' },
+  { value: 'vat', label: 'VAT amount', hint: 'Added as its own VAT line next to the amount' },
   { value: 'narration', label: 'Narration / description' },
   { value: 'supplier', label: 'Supplier / payee' },
   { value: 'mode', label: 'Payment mode' },
@@ -118,7 +120,29 @@ export interface BatchResult {
   layouts: SheetLayout[]
   notes: string[]
   currency: { default: string; forced: string | null; used: string[] }
+  /** Decisions about the file the person can change (absent when not needed) */
+  choices?: Choices
 }
+
+/** How rows of a sheet without a voucher-number column become vouchers */
+export type Grouping = 'auto' | 'row' | 'date' | 'supplier' | 'all'
+export interface AccountChoice { code: string; name: string }
+export interface Choices {
+  grouping?: { value: Grouping; sheets: string[] }
+  lineAccount?: { value: AccountChoice | null; sheets: string[] }
+  paidFrom?: { value: AccountChoice | null; count: number }
+}
+/** What is sent back when the file is read again */
+export interface ChoiceValues {
+  grouping?: Grouping
+  lineAccount?: AccountChoice | null
+  paidFrom?: AccountChoice | null
+}
+export const choiceValues = (c?: Choices): ChoiceValues => ({
+  grouping: c?.grouping?.value,
+  lineAccount: c?.lineAccount?.value ?? null,
+  paidFrom: c?.paidFrom?.value ?? null,
+})
 
 export const amountText = (n: number | null) =>
   n === null ? '' : n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })

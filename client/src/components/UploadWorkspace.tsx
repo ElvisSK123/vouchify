@@ -8,7 +8,7 @@ import {
 import { toast } from 'sonner'
 import { api, download } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
-import { amountText, batchStatusClass, voucherDate, type BatchStatus, type BatchVoucher, type ColumnUse } from '@/lib/batch'
+import { amountText, batchStatusClass, choiceValues, voucherDate, type BatchStatus, type BatchVoucher, type ChoiceValues, type ColumnUse } from '@/lib/batch'
 import { CURRENCIES } from '@/lib/currencies'
 import { can, dmy, voucherRef } from '@/lib/format'
 import type { UploadDetail } from '@/lib/uploads'
@@ -24,6 +24,7 @@ import { EmptyState, NativeSelect, StatStrip, StatusBadge } from '@/components/c
 import ColumnMatchDialog from '@/components/ColumnMatchDialog'
 import Stepper from '@/components/Stepper'
 import BatchVoucherDocument from '@/components/BatchVoucherDocument'
+import FileChoices from '@/components/FileChoices'
 
 type SaveResult = { saved: number; skipped: number; failed: number; results: { key: string; status: 'saved' | 'skipped' | 'failed'; id?: string; number?: number; reason?: string }[] }
 
@@ -83,7 +84,7 @@ export default function UploadWorkspace({ uploadId, onClose }: { uploadId: strin
   }
 
   const reparse = useMutation({
-    mutationFn: (body: { mapping?: Record<string, ColumnUse> | null; currency?: string | null }) =>
+    mutationFn: (body: { mapping?: Record<string, ColumnUse> | null; currency?: string | null; choices?: ChoiceValues }) =>
       api<UploadDetail>(`/batch/uploads/${uploadId}/reparse`, { body }),
     onSuccess: (d) => {
       qc.setQueryData(key, d)
@@ -250,7 +251,7 @@ export default function UploadWorkspace({ uploadId, onClose }: { uploadId: strin
                     className="h-8 w-56 text-sm"
                     value={d.currency ?? ''}
                     disabled={working}
-                    onChange={(e) => reparse.mutate({ mapping: d.mapping, currency: e.target.value || null })}
+                    onChange={(e) => reparse.mutate({ mapping: d.mapping, currency: e.target.value || null, choices: choiceValues(result.choices) })}
                   >
                     <option value="">From the file (else {result.currency?.default ?? 'RWF'})</option>
                     {CURRENCIES.map((c) => <option key={c.code} value={c.code}>All in {c.code} · {c.name}</option>)}
@@ -290,34 +291,35 @@ export default function UploadWorkspace({ uploadId, onClose }: { uploadId: strin
                     />
                   </div>
 
-                  {result.notes?.length > 0 && (
-                    <div className="flex items-start gap-2 rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-900">
-                      <Info className="mt-0.5 size-4 shrink-0" />
-                      <div className="grid gap-1">
-                        {result.notes.map((n) => <span key={n}>{n}</span>)}
-                        <button type="button" className="w-fit font-medium underline underline-offset-4" onClick={() => setMatchOpen(true)}>Check the column matching</button>
-                      </div>
-                    </div>
+                  {result.choices && (
+                    <FileChoices
+                      choices={result.choices}
+                      value={choiceValues(result.choices)}
+                      disabled={working}
+                      onChange={(choices) => reparse.mutate({ mapping: d.mapping, currency: d.currency, choices })}
+                    />
                   )}
 
-                  {result.missingOptional.length > 0 && (
-                    <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                      <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-                      <span>These columns were not found, so they are left empty on the vouchers: {result.missingOptional.join(', ')}.</span>
+                  {/* A correct file shows no explanations: optional columns that are not in the file simply stay empty,
+                      and only problems the customer must act on are listed below */}
+                  {result.notes?.length > 0 && (
+                    <div className="flex items-start gap-2 rounded-lg border px-4 py-3 text-sm text-muted-foreground">
+                      <Info className="mt-0.5 size-4 shrink-0" />
+                      <div className="grid gap-1">{result.notes.map((n) => <span key={n}>{n}</span>)}</div>
                     </div>
                   )}
 
                   {issues.length > 0 && (
                     <details className="rounded-lg border">
                       <summary className="flex cursor-pointer items-center gap-2 px-4 py-3 text-sm font-medium">
-                        <AlertTriangle className="size-4 text-amber-600" /> {issues.length} row{issues.length === 1 ? ' needs' : 's need'} attention <span className="font-normal text-muted-foreground">(click to show)</span>
+                        <AlertTriangle className="size-4 text-amber-600" /> {issues.length} row{issues.length === 1 ? '' : 's'} to check <span className="font-normal text-muted-foreground">· show</span>
                       </summary>
                       <Table>
                         <TableHeader>
                           <TableRow>
                             <TableHead className="pl-4">Excel row</TableHead>
                             <TableHead>Voucher ref</TableHead>
-                            <TableHead>Problem</TableHead>
+                            <TableHead>What to check</TableHead>
                             <TableHead className="pr-4">Result</TableHead>
                           </TableRow>
                         </TableHeader>
@@ -576,8 +578,8 @@ export default function UploadWorkspace({ uploadId, onClose }: { uploadId: strin
           layouts={d.result.layouts ?? []}
           busy={reparse.isPending}
           custom={!!d.mapping}
-          onApply={(mapping) => reparse.mutate({ mapping, currency: d.currency })}
-          onReset={() => reparse.mutate({ mapping: null, currency: d.currency })}
+          onApply={(mapping) => reparse.mutate({ mapping, currency: d.currency, choices: choiceValues(result?.choices) })}
+          onReset={() => reparse.mutate({ mapping: null, currency: d.currency, choices: choiceValues(result?.choices) })}
         />
       )}
     </>
